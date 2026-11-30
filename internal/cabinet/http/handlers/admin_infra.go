@@ -206,7 +206,14 @@ func (h *AdminInfraHandler) Providers(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to fetch providers", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, body)
+	var meta map[uuid.UUID]database.InfraProviderMeta
+	if h.meta != nil {
+		// Без своей БД список всё равно нужен: оценок и заметок просто не будет.
+		if meta, err = h.meta.ListProviderMeta(r.Context()); err != nil {
+			slog.Error("admin infra: provider meta", "error", err)
+		}
+	}
+	writeJSON(w, http.StatusOK, buildInfraProviders(body, meta))
 }
 
 type createProviderReq struct {
@@ -326,6 +333,11 @@ func (h *AdminInfraHandler) DeleteProvider(w http.ResponseWriter, r *http.Reques
 		slog.Error("admin infra: delete provider", "error", err)
 		http.Error(w, "failed to delete provider", http.StatusInternalServerError)
 		return
+	}
+	if h.meta != nil {
+		if err := h.meta.DeleteProviderMeta(r.Context(), id); err != nil {
+			slog.Error("admin infra: delete provider meta", "error", err)
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

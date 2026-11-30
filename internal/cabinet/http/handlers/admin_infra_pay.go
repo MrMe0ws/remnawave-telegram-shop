@@ -22,6 +22,9 @@ type infraMetaStore interface {
 	InsertPaymentNodes(ctx context.Context, items []database.InfraPaymentNode) error
 	ListPaymentNodes(ctx context.Context) (map[uuid.UUID][]database.InfraPaymentNode, error)
 	DeletePaymentNodes(ctx context.Context, historyUUID uuid.UUID) error
+	ListProviderMeta(ctx context.Context) (map[uuid.UUID]database.InfraProviderMeta, error)
+	UpsertProviderMeta(ctx context.Context, providerUUID uuid.UUID, rating *int, note string) error
+	DeleteProviderMeta(ctx context.Context, providerUUID uuid.UUID) error
 }
 
 const (

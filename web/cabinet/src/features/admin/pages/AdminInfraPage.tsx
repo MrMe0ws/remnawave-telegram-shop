@@ -19,6 +19,7 @@ import { InfraBillPay, InfraNodePaySheet } from '../infra/InfraPayDialogs'
 import { InfraAddNodeModal, InfraBell, InfraEditDateModal, InfraPriceModal, InfraProviderModal, type ProviderDraft } from '../infra/InfraModals'
 import { InfraHistoryTab, InfraProvidersTab } from '../infra/InfraTabs'
 import { INFRA_QUERY_KEYS, useDeferredRemove, useFlash, useInfraPay } from '../infra/useInfraActions'
+import { ProviderSortMenu, useProviderSort } from '../infra/providerRating'
 
 type TabKey = 'nodes' | 'providers' | 'history'
 
@@ -37,6 +38,8 @@ export default function AdminInfraPage() {
   const overview = useQuery({ queryKey: INFRA_QUERY_KEYS.overview, queryFn: () => api.adminInfraOverview() })
   const providersQ = useQuery({ queryKey: INFRA_QUERY_KEYS.providers, queryFn: () => api.adminInfraProviders() })
   const providers = useMemo(() => providersQ.data?.providers ?? [], [providersQ.data])
+  const providerMeta = useMemo(() => providersQ.data?.meta ?? {}, [providersQ.data])
+  const provSort = useProviderSort()
 
   const nodeRemove = useDeferredRemove()
   const provRemove = useDeferredRemove()
@@ -149,7 +152,23 @@ export default function AdminInfraPage() {
           }
         />
 
-        <SlidingTabs tabs={tabs} value={tab} onChange={(k) => (setTab(k), setExpanded(null))} stretch={mobile} />
+        {mobile ? (
+          <>
+            <SlidingTabs tabs={tabs} value={tab} onChange={(k) => (setTab(k), setExpanded(null))} stretch />
+            {tab === 'providers' && !loading && !failed && (
+              <ProviderSortMenu sort={provSort.sort} filter={provSort.filter} onSort={provSort.setSort} onFilter={provSort.setFilter} mobile />
+            )}
+          </>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <SlidingTabs tabs={tabs} value={tab} onChange={(k) => (setTab(k), setExpanded(null))} />
+            {tab === 'providers' && !loading && !failed && (
+              <div className="ml-auto">
+                <ProviderSortMenu sort={provSort.sort} filter={provSort.filter} onSort={provSort.setSort} onFilter={provSort.setFilter} mobile={false} />
+              </div>
+            )}
+          </div>
+        )}
 
         {failed ? (
           <div className="rounded-2xl border border-destructive/40 bg-destructive/5 px-4 py-6 text-center text-sm text-muted-foreground">{t('admin.infra.loadError')}</div>
@@ -209,10 +228,14 @@ export default function AdminInfraPage() {
         ) : tab === 'providers' ? (
           <InfraProvidersTab
             providers={providers}
+            meta={providerMeta}
             nodes={nodes}
             hidden={provRemove.hidden}
             mobile={mobile}
+            sort={provSort.sort}
+            filter={provSort.filter}
             onPay={(p) => openBill(p)}
+            onPayNode={(n) => (mobile ? setSheetNode(n) : openBill(n.providerUuid, n.billingUuid))}
             onEdit={setProviderDraft}
             onDelete={(p) => provRemove.remove(p.uuid, () => api.adminInfraDeleteProvider(p.uuid), t('admin.infra.toast.providerRemoved', { provider: p.name }))}
           />

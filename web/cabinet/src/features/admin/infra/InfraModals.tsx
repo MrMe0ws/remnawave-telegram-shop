@@ -17,6 +17,7 @@ import { formatAdminApiError } from '../utils/formatAdminApiError'
 import { normalizeHttpUrl } from '../utils/normalizeUrl'
 import { addMonthsClamped, formatDate, noonOf, startOfDay, type InfraNode } from './infraModel'
 import { FieldLabel, MoneyInput, NodeFlag, PeriodChips, ProviderIcon, chipClass, parseAmount } from './infraBits'
+import { RatingIcon, type ProviderRating } from './providerRating'
 import { INFRA_QUERY_KEYS, useInfraInvalidate } from './useInfraActions'
 
 type ProviderOption = { uuid: string; name: string; faviconLink: string }
@@ -215,14 +216,14 @@ export function InfraPriceModal({ node, onClose }: { node: InfraNode | null; onC
   )
 }
 
-export type ProviderDraft = { uuid?: string; name: string; favicon_link: string; login_url: string }
+export type ProviderDraft = { uuid?: string; name: string; favicon_link: string; login_url: string; rating: ProviderRating; note: string }
 
 /** Создание и правка провайдера. */
 export function InfraProviderModal({ draft, onClose }: { draft: ProviderDraft | null; onClose: () => void }) {
   const { t } = useTranslation()
   const toast = useToast()
   const invalidate = useInfraInvalidate()
-  const [form, setForm] = useState<ProviderDraft>({ name: '', favicon_link: '', login_url: '' })
+  const [form, setForm] = useState<ProviderDraft>({ name: '', favicon_link: '', login_url: '', rating: null, note: '' })
   const [shown, setShown] = useState<ProviderDraft | null>(draft)
   if (draft && draft !== shown) {
     setShown(draft)
@@ -237,8 +238,24 @@ export function InfraProviderModal({ draft, onClose }: { draft: ProviderDraft | 
         favicon_link: form.favicon_link.trim() ? normalizeHttpUrl(form.favicon_link) : undefined,
         login_url: form.login_url.trim() ? normalizeHttpUrl(form.login_url) : undefined,
       }
-      if (form.uuid) await api.adminInfraPatchProvider({ uuid: form.uuid, ...body })
-      else await api.adminInfraCreateProvider(body)
+      let uuid = form.uuid
+      if (uuid) await api.adminInfraPatchProvider({ uuid, ...body })
+      else {
+        const res = await api.adminInfraCreateProvider(body)
+        // Панель отдаёт весь список: новый — самый свежий с этим именем.
+        uuid = (res.providers ?? [])
+          .filter((p) => p.name === body.name)
+          .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt))[0]?.uuid
+      }
+      const note = form.note.trim()
+      const changed = form.rating !== (shown?.rating ?? null) || note !== (shown?.note ?? '').trim()
+      if (uuid && changed) {
+        try {
+          await api.adminInfraProviderMeta({ provider_uuid: uuid, rating: form.rating, note })
+        } catch {
+          toast.error(t('admin.infra.providerMeta.metaSaveError'))
+        }
+      }
     },
     onSuccess: async () => {
       await invalidate()
@@ -283,8 +300,73 @@ export function InfraProviderModal({ draft, onClose }: { draft: ProviderDraft | 
         </div>
         {field('login_url', t('admin.infra.loginUrl'), true)}
         {field('favicon_link', t('admin.infra.faviconLink'), true)}
+        <ProviderRatingField value={form.rating} onChange={(rating) => setForm({ ...form, rating })} />
+        <div>
+          <div className="mb-1.5 flex items-baseline justify-between gap-2">
+            <FieldLabel className="mb-0">{t('admin.infra.providerMeta.note')}</FieldLabel>
+            <span className={cn('text-[11.5px] tabular-nums text-muted-foreground', form.note.length > NOTE_MAX && 'text-destructive')}>
+              {form.note.length} / {NOTE_MAX}
+            </span>
+          </div>
+          <textarea
+            value={form.note}
+            onChange={(e) => setForm({ ...form, note: e.target.value })}
+            maxLength={NOTE_MAX}
+            rows={4}
+            placeholder={t('admin.infra.providerMeta.notePlaceholder')}
+            className="min-h-[96px] w-full resize-y rounded-[11px] border border-border/80 bg-background/60 px-3 py-2.5 text-sm leading-relaxed outline-none transition-[border-color,box-shadow] focus:border-primary focus:ring-[3px] focus:ring-primary/20"
+          />
+        </div>
       </div>
     </AdminModal>
+  )
+}
+
+const NOTE_MAX = 1000
+
+/** Оценка провайдера: три кнопки, повторное нажатие снимает выбор. */
+function ProviderRatingField({ value, onChange }: { value: ProviderRating; onChange: (r: ProviderRating) => void }) {
+  const { t } = useTranslation()
+  const opts = [
+    { v: 1 as const, label: t('admin.infra.providerMeta.bad'), on: 'border-red-500/80 bg-red-500/10' },
+    { v: 2 as const, label: t('admin.infra.providerMeta.normal'), on: 'border-muted-foreground/60 bg-secondary' },
+    { v: 3 as const, label: t('admin.infra.providerMeta.good'), on: 'border-emerald-500/80 bg-emerald-500/10' },
+  ]
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <FieldLabel className="mb-0">
+          {t('admin.infra.providerMeta.rating')} <span className="font-normal opacity-70">· {t('admin.infra.providerMeta.optional')}</span>
+        </FieldLabel>
+        {value != null && (
+          <button type="button" onClick={() => onChange(null)} className="text-xs font-medium text-primary hover:underline">
+            {t('admin.infra.providerMeta.reset')}
+          </button>
+        )}
+      </div>
+      <div role="radiogroup" aria-label={t('admin.infra.providerMeta.rating')} className="grid grid-cols-3 gap-1.5">
+        {opts.map((o) => {
+          const active = value === o.v
+          return (
+            <button
+              key={o.v}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange(active ? null : o.v)}
+              className={cn(
+                'inline-flex h-11 min-w-0 items-center justify-center gap-1 rounded-[11px] border border-border/80 px-1 text-[12.5px] text-muted-foreground transition-all duration-200 active:scale-[0.97]',
+                active && ['font-semibold text-foreground', o.on],
+              )}
+            >
+              <RatingIcon rating={o.v} />
+              <span className="truncate">{o.label}</span>
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-1.5 text-[11.5px] text-muted-foreground">{t(value == null ? 'admin.infra.providerMeta.hintNone' : 'admin.infra.providerMeta.hintSet')}</p>
+    </div>
   )
 }
 

@@ -107,6 +107,8 @@ type fakeInfraStore struct {
 	meta    map[uuid.UUID]database.InfraNodeMeta
 	links   []database.InfraPaymentNode
 	deleted []uuid.UUID
+	// provMeta — оценки и заметки провайдеров.
+	provMeta map[uuid.UUID]database.InfraProviderMeta
 }
 
 func (f *fakeInfraStore) ListNodeMeta(context.Context) (map[uuid.UUID]database.InfraNodeMeta, error) {
@@ -146,6 +148,35 @@ func (f *fakeInfraStore) DeletePaymentNodes(_ context.Context, id uuid.UUID) err
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.deleted = append(f.deleted, id)
+	return nil
+}
+
+func (f *fakeInfraStore) ListProviderMeta(context.Context) (map[uuid.UUID]database.InfraProviderMeta, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := map[uuid.UUID]database.InfraProviderMeta{}
+	for k, v := range f.provMeta {
+		out[k] = v
+	}
+	return out, nil
+}
+func (f *fakeInfraStore) UpsertProviderMeta(_ context.Context, id uuid.UUID, rating *int, note string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.provMeta == nil {
+		f.provMeta = map[uuid.UUID]database.InfraProviderMeta{}
+	}
+	if rating == nil && note == "" {
+		delete(f.provMeta, id)
+		return nil
+	}
+	f.provMeta[id] = database.InfraProviderMeta{ProviderUUID: id, Rating: rating, Note: note}
+	return nil
+}
+func (f *fakeInfraStore) DeleteProviderMeta(_ context.Context, id uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.provMeta, id)
 	return nil
 }
 

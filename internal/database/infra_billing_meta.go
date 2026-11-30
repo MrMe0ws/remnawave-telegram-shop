@@ -105,3 +105,52 @@ func (r *InfraBillingRepository) DeletePaymentNodes(ctx context.Context, history
 	_, err := r.pool.Exec(ctx, `DELETE FROM admin_infra_payment_nodes WHERE history_uuid = $1`, historyUUID)
 	return err
 }
+
+// InfraProviderMeta — оценка и заметка провайдера (панель их не хранит).
+type InfraProviderMeta struct {
+	ProviderUUID uuid.UUID
+	Rating       *int // 1 — плохой, 2 — нормальный, 3 — хороший; nil — не ставили
+	Note         string
+}
+
+// ListProviderMeta — оценки и заметки по provider_uuid.
+func (r *InfraBillingRepository) ListProviderMeta(ctx context.Context) (map[uuid.UUID]InfraProviderMeta, error) {
+	rows, err := r.pool.Query(ctx, `SELECT provider_uuid, rating, note FROM admin_infra_provider_meta`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[uuid.UUID]InfraProviderMeta)
+	for rows.Next() {
+		var m InfraProviderMeta
+		var rating *int16
+		if err := rows.Scan(&m.ProviderUUID, &rating, &m.Note); err != nil {
+			return nil, err
+		}
+		if rating != nil {
+			v := int(*rating)
+			m.Rating = &v
+		}
+		out[m.ProviderUUID] = m
+	}
+	return out, rows.Err()
+}
+
+// UpsertProviderMeta сохраняет оценку и заметку; пустые обе — строка удаляется.
+func (r *InfraBillingRepository) UpsertProviderMeta(ctx context.Context, providerUUID uuid.UUID, rating *int, note string) error {
+	if rating == nil && note == "" {
+		return r.DeleteProviderMeta(ctx, providerUUID)
+	}
+	_, err := r.pool.Exec(ctx, `
+INSERT INTO admin_infra_provider_meta (provider_uuid, rating, note, updated_at)
+VALUES ($1, $2, $3, NOW())
+ON CONFLICT (provider_uuid) DO UPDATE SET rating = EXCLUDED.rating, note = EXCLUDED.note, updated_at = NOW()`,
+		providerUUID, rating, note)
+	return err
+}
+
+// DeleteProviderMeta — при удалении провайдера из панели.
+func (r *InfraBillingRepository) DeleteProviderMeta(ctx context.Context, providerUUID uuid.UUID) error {
+	_, err := r.pool.Exec(ctx, `DELETE FROM admin_infra_provider_meta WHERE provider_uuid = $1`, providerUUID)
+	return err
+}

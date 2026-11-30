@@ -1979,6 +1979,15 @@ func registerAPIRoutes(
 			middleware.RateLimit(adminAcctLim, accountKey("admin_infra_node_meta")),
 		),
 	)
+	api.Handle("/cabinet/api/admin/infra/provider-meta",
+		middleware.Chain(
+			http.HandlerFunc(adminInfra.ProviderMeta),
+			middleware.RequireAuth(jwtIssuer),
+			middleware.RequireAdmin(adminChecker),
+			middleware.CSRF(),
+			middleware.RateLimit(adminAcctLim, accountKey("admin_infra_provider_meta")),
+		),
+	)
 	api.Handle("/cabinet/api/admin/infra/settings",
 		middleware.Chain(
 			http.HandlerFunc(adminInfra.HandleSettings),

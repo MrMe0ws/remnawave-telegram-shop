@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Download, ExternalLink, MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { Download, ExternalLink, MoreHorizontal, Pencil, Plus, Search, StickyNote, Trash2, X } from 'lucide-react'
 
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -14,6 +14,7 @@ import { formatDate, formatMoney, groupHistoryByMonth, localeOf, monthlyCost, ty
 import { DueBadge, NodeFlag, ProviderIcon } from './infraBits'
 import type { ProviderDraft } from './InfraModals'
 import { INFRA_QUERY_KEYS } from './useInfraActions'
+import { NodeFlagTip, RatingBadge, matchesFilter, ratingCardClass, ratingStripeClass, ratingWeight, type ProviderFilter, type ProviderMeta, type ProviderSort } from './providerRating'
 
 function hostOf(url: string): string {
   try {
@@ -25,51 +26,94 @@ function hostOf(url: string): string {
 
 export function InfraProvidersTab({
   providers,
+  meta,
   nodes,
   hidden,
   mobile,
+  sort,
+  filter,
   onPay,
+  onPayNode,
   onEdit,
   onDelete,
 }: {
   providers: AdminInfraProviderDTO[]
+  meta: Record<string, ProviderMeta>
   nodes: InfraNode[]
   hidden: Set<string>
   mobile: boolean
+  sort: ProviderSort
+  filter: ProviderFilter
   onPay: (providerUuid: string) => void
+  onPayNode: (n: InfraNode) => void
   onEdit: (d: ProviderDraft) => void
   onDelete: (p: AdminInfraProviderDTO) => void
 }) {
-  const { t } = useTranslation()
-  const rows = useMemo(
-    () =>
-      providers
-        .filter((p) => !hidden.has(p.uuid))
-        .map((p) => {
-          const ns = nodes.filter((n) => n.providerUuid === p.uuid).sort((a, b) => a.nextBillingAt.getTime() - b.nextBillingAt.getTime())
-          return { p, ns, monthly: ns.reduce((s, n) => s + monthlyCost(n), 0), next: ns[0] ?? null }
-        })
-        .sort((a, b) => (a.next?.nextBillingAt.getTime() ?? Infinity) - (b.next?.nextBillingAt.getTime() ?? Infinity)),
-    [providers, nodes, hidden],
-  )
-  const add = () => onEdit({ name: '', favicon_link: '', login_url: '' })
+  const { t, i18n } = useTranslation()
+  const rows = useMemo(() => {
+    const base = providers
+      .map((p, panelIndex) => {
+        const ns = nodes.filter((n) => n.providerUuid === p.uuid).sort((a, b) => a.nextBillingAt.getTime() - b.nextBillingAt.getTime())
+        const m = meta[p.uuid]
+        return { p, ns, m, panelIndex, monthly: ns.reduce((s, n) => s + monthlyCost(n), 0), next: ns[0] ?? null }
+      })
+      .filter((r) => !hidden.has(r.p.uuid) && matchesFilter(r.m?.rating, filter))
+    const byDue = (a: (typeof base)[number], b: (typeof base)[number]) =>
+      (a.next?.nextBillingAt.getTime() ?? Infinity) - (b.next?.nextBillingAt.getTime() ?? Infinity) || a.panelIndex - b.panelIndex
+    const collator = new Intl.Collator(i18n.language, { sensitivity: 'base', numeric: true })
+    switch (sort) {
+      case 'panel':
+        return base.sort((a, b) => a.panelIndex - b.panelIndex)
+      case 'name':
+        return base.sort((a, b) => collator.compare(a.p.name, b.p.name) || a.panelIndex - b.panelIndex)
+      case 'goodFirst':
+        return base.sort((a, b) => ratingWeight(b.m?.rating) - ratingWeight(a.m?.rating) || byDue(a, b))
+      case 'badFirst':
+        return base.sort((a, b) => ratingWeight(a.m?.rating) - ratingWeight(b.m?.rating) || byDue(a, b))
+      default:
+        return base.sort(byDue)
+    }
+  }, [providers, meta, nodes, hidden, filter, sort, i18n.language])
+  const add = () => onEdit({ name: '', favicon_link: '', login_url: '', rating: null, note: '' })
+  const empty = !rows.length && filter !== 'all' && <p className="py-8 text-center text-sm text-muted-foreground">{t('admin.infra.providerSort.empty')}</p>
 
   if (mobile) {
     return (
       <div className="flex flex-col gap-2">
-        {rows.map(({ p, ns, monthly, next }, i) => (
-          <div key={p.uuid} style={{ animationDelay: `${i * 35}ms` }} className="flex animate-fade-in items-center gap-3 rounded-[14px] border border-border/55 bg-card p-3">
-            <ProviderIcon name={p.name} favicon={p.faviconLink} size="lg" />
-            <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onEdit(draftOf(p))}>
-              <div className="truncate text-sm font-semibold">{p.name}</div>
-              <div className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-                {t('admin.infra.kpi.nodes', { count: ns.length })} · {t('admin.infra.aside.perMonth', { amount: formatMoney(monthly) })}
-                {next && ` · ${formatDate(next.nextBillingAt).slice(0, 5)}`}
+        {empty}
+        {rows.map(({ p, ns, m, monthly, next }, i) => (
+          <div
+            key={p.uuid}
+            style={{ animationDelay: `${i * 35}ms` }}
+            className={cn(
+              'relative animate-fade-in overflow-hidden rounded-[14px] border border-border/55 bg-card p-3 pl-[15px] before:absolute before:inset-y-0 before:left-0 before:w-[3px]',
+              ratingStripeClass(m?.rating),
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <ProviderIcon name={p.name} favicon={p.faviconLink} size="lg" />
+              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onEdit(draftOf(p, m))}>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-sm font-semibold">{p.name}</span>
+                  <RatingBadge rating={m?.rating} />
+                </div>
+                <div className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+                  {t('admin.infra.kpi.nodes', { count: ns.length })} · {t('admin.infra.aside.perMonth', { amount: formatMoney(monthly) })}
+                  {next && ` · ${formatDate(next.nextBillingAt).slice(0, 5)}`}
+                </div>
+              </button>
+              <button type="button" onClick={() => onPay(p.uuid)} className="h-8 shrink-0 rounded-[10px] border border-border/70 bg-secondary px-3 text-xs font-semibold">
+                {t('admin.infra.providersTab.pay')}
+              </button>
+            </div>
+            {ns.length > 0 && (
+              <div className="ml-12 mt-2 flex flex-wrap gap-1.5">
+                {ns.map((n) => (
+                  <NodeFlagTip key={n.billingUuid} node={n} providerName={p.name} onPay={onPayNode} />
+                ))}
               </div>
-            </button>
-            <button type="button" onClick={() => onPay(p.uuid)} className="h-8 shrink-0 rounded-[10px] border border-border/70 bg-secondary px-3 text-xs font-semibold">
-              {t('admin.infra.providersTab.pay')}
-            </button>
+            )}
+            {m?.note && <NoteLine note={m.note} lines={1} className="ml-12 mt-2" />}
           </div>
         ))}
         <button type="button" onClick={add} className="flex h-12 items-center justify-center gap-2 rounded-[14px] border border-dashed border-border text-sm text-muted-foreground">
@@ -81,42 +125,66 @@ export function InfraProvidersTab({
   }
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
-      {rows.map(({ p, ns, monthly, next }, i) => (
-        <ProviderCard key={p.uuid} p={p} ns={ns} monthly={monthly} next={next} delay={i * 40} onPay={onPay} onEdit={onEdit} onDelete={onDelete} />
-      ))}
-      <button
-        type="button"
-        onClick={add}
-        className="flex min-h-[210px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
-      >
-        <Plus className="size-5" aria-hidden />
-        {t('admin.infra.addProvider')}
-      </button>
+    <>
+      {empty}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
+        {rows.map(({ p, ns, m, monthly, next }, i) => (
+          <ProviderCard key={p.uuid} p={p} m={m} ns={ns} monthly={monthly} next={next} delay={i * 40} onPay={onPay} onPayNode={onPayNode} onEdit={onEdit} onDelete={onDelete} />
+        ))}
+        <button
+          type="button"
+          onClick={add}
+          className="flex min-h-[210px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+        >
+          <Plus className="size-5" aria-hidden />
+          {t('admin.infra.addProvider')}
+        </button>
+      </div>
+    </>
+  )
+}
+
+function NoteLine({ note, lines, className }: { note: string; lines: 1 | 2; className?: string }) {
+  const { t } = useTranslation()
+  return (
+    <div title={note} className={cn('flex items-start gap-1.5 rounded-[9px] bg-secondary/60 px-2.5 py-1.5 text-[12px] leading-snug text-foreground/85', className)}>
+      <StickyNote className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-label={t('admin.infra.providerMeta.noteLabel')} />
+      <span className={cn('min-w-0 whitespace-pre-line break-words', lines === 1 ? 'line-clamp-1' : 'line-clamp-2')}>{note}</span>
     </div>
   )
 }
 
-function draftOf(p: AdminInfraProviderDTO): ProviderDraft {
-  return { uuid: p.uuid, name: p.name, favicon_link: normalizeHttpUrl(p.faviconLink ?? ''), login_url: normalizeHttpUrl(p.loginUrl ?? '') }
+function draftOf(p: AdminInfraProviderDTO, m?: ProviderMeta): ProviderDraft {
+  return {
+    uuid: p.uuid,
+    name: p.name,
+    favicon_link: normalizeHttpUrl(p.faviconLink ?? ''),
+    login_url: normalizeHttpUrl(p.loginUrl ?? ''),
+    rating: m?.rating ?? null,
+    note: m?.note ?? '',
+  }
 }
 
 function ProviderCard({
   p,
+  m,
   ns,
   monthly,
   next,
   delay,
   onPay,
+  onPayNode,
   onEdit,
   onDelete,
 }: {
   p: AdminInfraProviderDTO
+  m?: ProviderMeta
   ns: InfraNode[]
   monthly: number
   next: InfraNode | null
   delay: number
   onPay: (providerUuid: string) => void
+  onPayNode: (n: InfraNode) => void
   onEdit: (d: ProviderDraft) => void
   onDelete: (p: AdminInfraProviderDTO) => void
 }) {
@@ -126,12 +194,18 @@ function ProviderCard({
   return (
     <div
       style={{ animationDelay: `${delay}ms` }}
-      className="animate-fade-in rounded-2xl border border-border/55 bg-card/80 p-3.5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-[0_14px_30px_-20px_hsl(var(--primary))]"
+      className={cn(
+        'flex animate-fade-in flex-col rounded-2xl border border-border/55 bg-card/80 p-3.5 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-[0_14px_30px_-20px_hsl(var(--primary))]',
+        ratingCardClass(m?.rating),
+      )}
     >
       <div className="flex items-center gap-2.5">
         <ProviderIcon name={p.name} favicon={p.faviconLink} size="md" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[14.5px] font-semibold">{p.name}</div>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-[14.5px] font-semibold">{p.name}</span>
+            <RatingBadge rating={m?.rating} />
+          </div>
           {p.loginUrl && <div className="truncate text-[11.5px] text-muted-foreground">{hostOf(p.loginUrl)}</div>}
         </div>
         <button
@@ -144,7 +218,7 @@ function ProviderCard({
           <MoreHorizontal className="size-4" aria-hidden />
         </button>
         <PromoPopover anchorRef={menuRef} open={menu} onClose={() => setMenu(false)} align="right" width={200} label={t('admin.infra.menu.title')}>
-          <PromoPopoverItem icon={<Pencil className="size-4" />} onClick={() => (setMenu(false), onEdit(draftOf(p)))}>
+          <PromoPopoverItem icon={<Pencil className="size-4" />} onClick={() => (setMenu(false), onEdit(draftOf(p, m)))}>
             {t('admin.infra.editProvider')}
           </PromoPopoverItem>
           <PromoPopoverItem danger icon={<Trash2 className="size-4" />} onClick={() => (setMenu(false), onDelete(p))}>
@@ -152,9 +226,14 @@ function ProviderCard({
           </PromoPopoverItem>
         </PromoPopover>
       </div>
-      <div className="my-3 flex min-h-5 flex-wrap gap-1">
-        {ns.length ? ns.map((n) => <NodeFlag key={n.billingUuid} code={n.countryCode} className="h-[13px] w-5" />) : <span className="text-xs text-muted-foreground">{t('admin.infra.providersTab.noNodes')}</span>}
+      <div className="my-3 flex min-h-5 flex-wrap items-center gap-1.5">
+        {ns.length ? (
+          ns.map((n) => <NodeFlagTip key={n.billingUuid} node={n} providerName={p.name} onPay={onPayNode} />)
+        ) : (
+          <span className="text-xs text-muted-foreground">{t('admin.infra.providersTab.noNodes')}</span>
+        )}
       </div>
+      {m?.note && <NoteLine note={m.note} lines={2} className="mb-3" />}
       <div className="grid grid-cols-2 gap-2 text-[11.5px] text-muted-foreground">
         <div>
           {t('admin.infra.providersTab.perMonth')}
@@ -174,7 +253,8 @@ function ProviderCard({
           {next && <span className="truncate">{next.name}</span>}
         </div>
       </div>
-      <div className="mt-3 flex gap-1.5">
+      {/* mt-auto: кнопки прижаты к низу — в ряду карточек одной высоты они встают на одну линию. */}
+      <div className="mt-auto flex gap-1.5 pt-3">
         {p.loginUrl && (
           <a
             href={normalizeHttpUrl(p.loginUrl)}

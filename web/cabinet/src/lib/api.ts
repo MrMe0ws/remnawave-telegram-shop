@@ -84,6 +84,7 @@ import type {
   AdminNodeSessionsDTO,
   AdminNodeAction,
   AdminInfraNodesDTO,
+  AdminInfraProviderMetaDTO,
   AdminInfraProvidersDTO,
   AdminInfraHistoryDTO,
   AdminInfraSettingsDTO,
@@ -2304,6 +2305,8 @@ export const api = {
     request<AdminInfraProvidersDTO>('POST', '/admin/infra/providers', body),
   adminInfraPatchProvider: (body: { uuid: string; name?: string; favicon_link?: string; login_url?: string }) =>
     request<AdminInfraProvidersDTO>('PATCH', '/admin/infra/providers', body),
+  adminInfraProviderMeta: (body: { provider_uuid: string; rating: 1 | 2 | 3 | null; note: string }) =>
+    request<AdminInfraProviderMetaDTO>('PUT', '/admin/infra/provider-meta', body),
   adminInfraDeleteProvider: (uuid: string) =>
     request<AdminInfraProvidersDTO>('DELETE', `/admin/infra/providers/${uuid}`),
   adminInfraHistory: (start?: number, size?: number) => {

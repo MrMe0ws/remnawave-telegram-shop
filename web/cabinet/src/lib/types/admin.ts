@@ -903,9 +903,18 @@ export interface AdminInfraProviderDTO {
   billingNodes: AdminInfraProviderNodeDTO[]
 }
 
+/** Оценка и заметка провайдера — хранятся у нас, панель их не знает. */
+export interface AdminInfraProviderMetaDTO {
+  /** 1 — плохой, 2 — нормальный, 3 — хороший; null — не ставили. */
+  rating: 1 | 2 | 3 | null
+  note: string
+}
+
 export interface AdminInfraProvidersDTO {
   total: number
   providers: AdminInfraProviderDTO[]
+  /** По UUID провайдера; только у тех, кому что-то поставили. */
+  meta?: Record<string, AdminInfraProviderMetaDTO>
 }
 
 export interface AdminInfraPaymentNodeDTO {
