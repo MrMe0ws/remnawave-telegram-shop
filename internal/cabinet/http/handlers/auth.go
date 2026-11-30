@@ -179,8 +179,9 @@ func (h *AuthHandler) AuthBootstrap(w http.ResponseWriter, r *http.Request) {
 		"home_quick_actions": botcfg.HomeQuickActions(),
 		// Шифрование deep link'ов подключения (см. /me/deeplink): фронт узнаёт,
 		// что для Happ/INCY надо запросить зашифрованную ссылку вместо .../add/.
-		"deeplink_happ_encrypt": cabcfg.DeeplinkHappEncryptEnabled(),
-		"deeplink_incy_encrypt": cabcfg.DeeplinkIncyEncryptEnabled(),
+		"deeplink_happ_encrypt":  cabcfg.DeeplinkHappEncryptEnabled(),
+		"deeplink_incy_encrypt":  cabcfg.DeeplinkIncyEncryptEnabled(),
+		"deeplink_meows_encrypt": cabcfg.DeeplinkMeowsEncryptEnabled(),
 		"payment_providers": map[string]bool{
 			"yookassa":          botcfg.IsYookasaEnabled(),
 			"cryptopay":         botcfg.IsCryptoPayEnabled(),

@@ -4443,6 +4443,10 @@
             "label": "Encrypt INCY deep link",
             "hint": "When connecting INCY, return an obfuscated link (incy://crypt1/) that hides the subscription URL from chat scanners and screenshots. This is obfuscation, not full protection"
           },
+          "CABINET_DEEPLINK_MEOWS_ENCRYPT": {
+            "label": "Encrypt Meows app deep link",
+            "hint": "When connecting Meows (Android, Windows), return an encrypted link meows://crypt/… (RSA-4096). The client cannot see the subscription URL or open the server JSON. Only the app itself can decrypt it"
+          },
           "CABINET_TELEGRAM_SHOW_CHANNEL_BUTTON": {
             "label": "“Channel” button in bot",
             "hint": "Only when CABINET_TELEGRAM_UI_MODE=minimalism. Requires CHANNEL_URL. Label/emoji/color — translations → cabinet_minimal_btn_channel"

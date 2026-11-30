@@ -29,3 +29,11 @@ func DeeplinkHappCryptVersion() string {
 func DeeplinkIncyEncryptEnabled() bool {
 	return strings.EqualFold(strings.TrimSpace(botcfg.EffectiveEnv("CABINET_DEEPLINK_INCY_ENCRYPT")), "true")
 }
+
+// DeeplinkMeowsEncryptEnabled — CABINET_DEEPLINK_MEOWS_ENCRYPT (runtime/env).
+// По умолчанию false. При true подключение Meows отдаёт ссылку
+// meows://crypt/<RSA-OAEP> вместо meows://add/: клиент не видит ссылку подписки
+// и не может открыть JSON конфигураций серверов.
+func DeeplinkMeowsEncryptEnabled() bool {
+	return strings.EqualFold(strings.TrimSpace(botcfg.EffectiveEnv("CABINET_DEEPLINK_MEOWS_ENCRYPT")), "true")
+}

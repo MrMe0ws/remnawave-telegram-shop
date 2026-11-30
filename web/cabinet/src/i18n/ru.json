@@ -4601,6 +4601,10 @@
             "label": "Шифровать deep link INCY",
             "hint": "При подключении INCY отдавать обфусцированную ссылку (incy://crypt1/) — скрывает адрес подписки от сканеров чатов и скриншотов. Это обфускация, а не полная защита"
           },
+          "CABINET_DEEPLINK_MEOWS_ENCRYPT": {
+            "label": "Шифровать deep link приложения Meows",
+            "hint": "При подключении Meows (Android, Windows) отдавать зашифрованную ссылку meows://crypt/… (RSA-4096). Клиент не увидит ссылку подписки и не сможет открыть JSON серверов. Расшифровывает только само приложение"
+          },
           "CABINET_TELEGRAM_SHOW_CHANNEL_BUTTON": {
             "label": "Кнопка «Канал» в боте",
             "hint": "Только при CABINET_TELEGRAM_UI_MODE=minimalism. Нужен CHANNEL_URL. Текст/эмодзи/цвет — translations → cabinet_minimal_btn_channel"

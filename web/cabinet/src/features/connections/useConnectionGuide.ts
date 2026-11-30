@@ -60,10 +60,11 @@ function encryptedLinkForApp(app: Pick<AppGuide, 'urlScheme'>, links: Record<str
 }
 
 /** Ключ шифрования приложения (happ, incy) или '' — шифрования у него нет. */
-function encryptKeyForApp(app: Pick<AppGuide, 'urlScheme'>): 'happ' | 'incy' | '' {
+function encryptKeyForApp(app: Pick<AppGuide, 'urlScheme'>): 'happ' | 'incy' | 'meows' | '' {
   const scheme = (app.urlScheme || '').trim().toLowerCase()
   if (scheme.startsWith('happ://')) return 'happ'
   if (scheme.startsWith('incy://')) return 'incy'
+  if (scheme.startsWith('meows://')) return 'meows'
   return ''
 }
 
@@ -216,11 +217,12 @@ export function useConnectionGuide() {
   //
   // В режиме приглашения этой ветки нет: /me/deeplink требует авторизации, а
   // готовая зашифрованная ссылка уже пришла вместе с приглашением.
-  const encryptApp = useMemo<'happ' | 'incy' | ''>(() => {
+  const encryptApp = useMemo<'happ' | 'incy' | 'meows' | ''>(() => {
     if (inviteMode) return ''
     const s = (selectedApp?.urlScheme || '').trim().toLowerCase()
     if (s.startsWith('happ://') && bootstrap?.deeplink_happ_encrypt) return 'happ'
     if (s.startsWith('incy://') && bootstrap?.deeplink_incy_encrypt) return 'incy'
+    if (s.startsWith('meows://') && bootstrap?.deeplink_meows_encrypt) return 'meows'
     return ''
   }, [selectedApp, bootstrap, inviteMode])
 
@@ -238,7 +240,7 @@ export function useConnectionGuide() {
     refetch: refetchEncryptedDeeplink,
   } = useQuery({
     queryKey: ['deeplink', encryptApp, subscriptionLink],
-    queryFn: () => api.deeplink(encryptApp as 'happ' | 'incy'),
+    queryFn: () => api.deeplink(encryptApp as 'happ' | 'incy' | 'meows'),
     enabled: !!encryptApp && !!subscriptionLink,
     staleTime: 0,
     retry: 1,

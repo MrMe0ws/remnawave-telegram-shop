@@ -54,7 +54,7 @@ func (h *SubscriptionHandler) Get(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// Deeplink — GET /cabinet/api/me/deeplink?app=happ|incy.
+// Deeplink — GET /cabinet/api/me/deeplink?app=happ|incy|meows.
 //
 // Возвращает зашифрованный deep link ({"deeplink": "..."}), которым фронт
 // открывает приложение вместо обычного happ://add/ / incy://add/. Стоит за теми
@@ -84,6 +84,11 @@ func (h *SubscriptionHandler) Deeplink(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "deeplink encryption disabled", http.StatusForbidden)
 			return
 		}
+	case "meows":
+		if !cabcfg.DeeplinkMeowsEncryptEnabled() {
+			http.Error(w, "deeplink encryption disabled", http.StatusForbidden)
+			return
+		}
 	default:
 		http.Error(w, "unsupported app", http.StatusBadRequest)
 		return
@@ -110,6 +115,8 @@ func (h *SubscriptionHandler) Deeplink(w http.ResponseWriter, r *http.Request) {
 		href, err = deeplink.EncryptHapp(r.Context(), subLink, cabcfg.DeeplinkHappCryptVersion())
 	case "incy":
 		href, err = deeplink.EncryptINCY(subLink, cabcfg.BrandName())
+	case "meows":
+		href, err = deeplink.EncryptMeows(subLink)
 	}
 	if err != nil {
 		// Ссылку подписки не логируем — только факт ошибки.

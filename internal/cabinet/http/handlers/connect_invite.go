@@ -189,10 +189,11 @@ func (h *ConnectInviteHandler) Resolve(w http.ResponseWriter, r *http.Request) {
 
 	happEnabled := cabcfg.DeeplinkHappEncryptEnabled()
 	incyEnabled := cabcfg.DeeplinkIncyEncryptEnabled()
+	meowsEnabled := cabcfg.DeeplinkMeowsEncryptEnabled()
 
 	w.Header().Set("Cache-Control", "no-store")
 
-	if !happEnabled && !incyEnabled {
+	if !happEnabled && !incyEnabled && !meowsEnabled {
 		writeJSON(w, http.StatusOK, connectResolveResponse{
 			Mode:             "plain",
 			SubscriptionLink: subLink,
@@ -200,8 +201,8 @@ func (h *ConnectInviteHandler) Resolve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	links := make(map[string]string, 2)
-	encrypted := make([]string, 0, 2)
+	links := make(map[string]string, 3)
+	encrypted := make([]string, 0, 3)
 	var lastErr error
 	if happEnabled {
 		encrypted = append(encrypted, "happ")
@@ -226,6 +227,17 @@ func (h *ConnectInviteHandler) Resolve(w http.ResponseWriter, r *http.Request) {
 			lastErr = encErr
 		} else {
 			links["incy"] = href
+		}
+	}
+	if meowsEnabled {
+		encrypted = append(encrypted, "meows")
+		href, encErr := h.deeplinkCache.get("meows", subLink, func() (string, error) {
+			return deeplink.EncryptMeows(subLink)
+		})
+		if encErr != nil {
+			lastErr = encErr
+		} else {
+			links["meows"] = href
 		}
 	}
 

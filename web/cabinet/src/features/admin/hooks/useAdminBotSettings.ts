@@ -23,6 +23,7 @@ export function useAdminBotSettingsPatch() {
         'CABINET_DECOR_THEME' in variables ||
         'CABINET_DEEPLINK_HAPP_ENCRYPT' in variables ||
         'CABINET_DEEPLINK_INCY_ENCRYPT' in variables ||
+        'CABINET_DEEPLINK_MEOWS_ENCRYPT' in variables ||
         'CABINET_SUBSCRIPTION_SHOW_LOYALTY' in variables ||
         'CABINET_HOME_QUICK_ACTIONS' in variables ||
         'YOOKASA_PAYMENT_METHODS' in variables ||

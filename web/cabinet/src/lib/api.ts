@@ -283,6 +283,8 @@ export interface AuthBootstrapResponse {
   deeplink_happ_encrypt?: boolean
   /** true — при подключении INCY отдавать обфусцированный deep link (incy://crypt1/…) вместо incy://add/ (CABINET_DEEPLINK_INCY_ENCRYPT). */
   deeplink_incy_encrypt?: boolean
+  /** true — для Meows отдавать meows://crypt/… (RSA-OAEP) вместо meows://add/ (CABINET_DEEPLINK_MEOWS_ENCRYPT). */
+  deeplink_meows_encrypt?: boolean
   /** true — на странице подписки показывается плашка уровня лояльности (CABINET_SUBSCRIPTION_SHOW_LOYALTY, по умолчанию выключено); раздел /loyalty доступен всегда. */
   subscription_loyalty_visible?: boolean
   /** Кнопки на местах 3 и 4 быстрых действий главной (CABINET_HOME_QUICK_ACTIONS), id из features/home/homeQuickActions.ts. */
@@ -1615,7 +1617,7 @@ export const api = {
     request<SubscriptionResponse>('GET', '/me/subscription'),
 
   /** Зашифрованный deep link подключения (happ://crypt5/… или incy://crypt1/…). */
-  deeplink: (app: 'happ' | 'incy') =>
+  deeplink: (app: 'happ' | 'incy' | 'meows') =>
     request<{ deeplink: string }>('GET', `/me/deeplink?app=${encodeURIComponent(app)}`),
 
   /** Ссылка-приглашение на устройство, с которого в кабинет не зайти. */

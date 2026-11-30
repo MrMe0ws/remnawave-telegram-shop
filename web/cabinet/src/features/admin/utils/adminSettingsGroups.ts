@@ -593,6 +593,7 @@ export const ADMIN_SETTINGS_SUBSECTIONS: Partial<Record<AdminSettingsGroupId, Ad
         'CABINET_DEEPLINK_HAPP_ENCRYPT',
         'CABINET_DEEPLINK_HAPP_CRYPT_VERSION',
         'CABINET_DEEPLINK_INCY_ENCRYPT',
+        'CABINET_DEEPLINK_MEOWS_ENCRYPT',
       ],
     },
     {

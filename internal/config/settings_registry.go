@@ -682,6 +682,11 @@ func baseRuntimeSettings() []SettingField {
 			Current: cabinetBoolCurrent("CABINET_DEEPLINK_INCY_ENCRYPT", false),
 		},
 		{
+			Key: "CABINET_DEEPLINK_MEOWS_ENCRYPT", Group: "cabinet_connect", Type: SettingBool, Instant: true,
+			Apply:   applyFortuneBool("CABINET_DEEPLINK_MEOWS_ENCRYPT"),
+			Current: cabinetBoolCurrent("CABINET_DEEPLINK_MEOWS_ENCRYPT", false),
+		},
+		{
 			Key: "CABINET_TELEGRAM_SHOW_CHANNEL_BUTTON", Group: "cabinet_connect", Type: SettingBool, Instant: true,
 			Apply:   applyFortuneBool("CABINET_TELEGRAM_SHOW_CHANNEL_BUTTON"),
 			Current: cabinetBoolCurrent("CABINET_TELEGRAM_SHOW_CHANNEL_BUTTON", false),
