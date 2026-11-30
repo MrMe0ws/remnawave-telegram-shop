@@ -57,23 +57,24 @@ interface StateStyle {
   tint?: string
 }
 
-/** Цвета состояния — как в панели Remna: зелёная рамка, красная, жёлтая, серая. */
+/** Цвета состояния — как в панели Remna: зелёная рамка, красная, жёлтая, серая. Заливка и рамка приглушены,
+ * чтобы на них выделялись значки проверок и замок сертификата того же цвета. */
 const STATE_STYLE: Record<AdminNodeState, StateStyle> = {
   online: {
-    wrap: 'border-emerald-500/45',
-    tint: 'rgb(16 185 129 / 0.10)',
+    wrap: 'border-emerald-500/[0.28]',
+    tint: 'rgb(16 185 129 / 0.035)',
     icon: Activity,
     badge: 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400',
   },
   offline: {
-    wrap: 'border-red-500/45',
-    tint: 'rgb(239 68 68 / 0.10)',
+    wrap: 'border-red-500/[0.28]',
+    tint: 'rgb(239 68 68 / 0.035)',
     icon: CircleAlert,
     badge: 'border-red-500/50 bg-red-500/10 text-red-400',
   },
   connecting: {
-    wrap: 'border-amber-500/45',
-    tint: 'rgb(245 158 11 / 0.10)',
+    wrap: 'border-amber-500/[0.28]',
+    tint: 'rgb(245 158 11 / 0.035)',
     icon: CloudUpload,
     badge: 'border-amber-500/50 bg-amber-500/10 text-amber-400',
   },
