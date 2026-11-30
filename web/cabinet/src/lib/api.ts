@@ -2343,6 +2343,7 @@ export const api = {
     amount: number
     billed_at: string
     period_months: number
+    next_billing_at?: string
     nodes: { billing_uuid: string; price?: number }[]
   }) => request<AdminInfraPayResultDTO>('POST', '/admin/infra/pay', body),
   adminInfraPayUndo: (body: { history_uuid?: string; nodes: { billing_uuid: string; next_billing_at: string }[] }) =>

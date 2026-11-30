@@ -3753,6 +3753,8 @@
           "today": "Сегодня",
           "yesterday": "Вчера",
           "otherDate": "Другая дата",
+          "until": "до {{date}}",
+          "untilLabel": "Продлить до",
           "plusYear": "+1 год",
           "submit": "Записать {{amount}}",
           "lastTime": "прошлый раз: {{amount}} · {{date}}",
@@ -3782,7 +3784,11 @@
           "summaryShift_one": "Сдвинем дату {{count}} ноды на {{period}}",
           "summaryShift_few": "Сдвинем даты {{count}} нод на {{period}}",
           "summaryShift_many": "Сдвинем даты {{count}} нод на {{period}}",
-          "summaryShift_other": "Сдвинем даты {{count}} нод на {{period}}"
+          "summaryShift_other": "Сдвинем даты {{count}} нод на {{period}}",
+          "summaryUntil_one": "Продлим {{count}} ноду до {{date}}",
+          "summaryUntil_few": "Продлим {{count}} ноды до {{date}}",
+          "summaryUntil_many": "Продлим {{count}} нод до {{date}}",
+          "summaryUntil_other": "Продлим {{count}} нод до {{date}}"
         },
         "menu": {
           "title": "Действия",

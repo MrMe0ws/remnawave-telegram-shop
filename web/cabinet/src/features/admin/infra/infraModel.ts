@@ -190,6 +190,11 @@ export function groupHistoryByMonth(records: AdminInfraHistoryRecordDTO[]): { ke
   return [...map.values()]
 }
 
+/** Следующий день (начало суток) — нижняя граница для «Продлить до». */
+export function dayAfter(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)
+}
+
 /** Дата оплаты «в полдень» выбранного дня — чтобы смена часового пояса не перекинула её на соседний день. */
 export function noonOf(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0)

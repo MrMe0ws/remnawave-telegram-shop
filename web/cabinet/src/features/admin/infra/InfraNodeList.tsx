@@ -14,6 +14,8 @@ import {
   groupInfraNodes,
   periodProgress,
   startOfDay,
+  dayAfter,
+  addMonthsClamped,
   urgencyOf,
   type GroupKey,
   type InfraNode,
@@ -40,7 +42,7 @@ const groupDot: Record<GroupKey, string> = {
   later: 'bg-muted-foreground/60',
 }
 
-export type InlinePayValues = { amount: number; billedAt: Date; periodMonths: number }
+export type InlinePayValues = { amount: number; billedAt: Date; periodMonths: number; until: Date | null }
 
 export function PriceText({ node, className }: { node: InfraNode; className?: string }) {
   const { t } = useTranslation()
@@ -277,10 +279,11 @@ function InlinePay({
   const [amount, setAmount] = useState(node.price != null ? node.price.toFixed(2) : '')
   const [date, setDate] = useState(() => startOfDay(new Date()))
   const [period, setPeriod] = useState(node.periodMonths)
+  const [until, setUntil] = useState<Date | null>(null)
   const value = parseAmount(amount)
   const submit = () => {
     if (!value || paying) return
-    void onSubmit({ amount: value, billedAt: date, periodMonths: period })
+    void onSubmit({ amount: value, billedAt: date, periodMonths: period, until })
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -309,10 +312,10 @@ function InlinePay({
       </div>
       <div>
         <FieldLabel>{t('admin.infra.pay.extend')}</FieldLabel>
-        <PeriodChips value={period} onChange={setPeriod} className="flex-nowrap" />
+        <PeriodChips value={period} onChange={setPeriod} until={until} onUntil={setUntil} untilMin={dayAfter(date)} untilDefault={addMonthsClamped(node.nextBillingAt, period)} className="flex-nowrap" />
       </div>
       <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-2 pt-1">
-        <PayPreview nodes={[node]} periodMonths={period} />
+        <PayPreview nodes={[node]} periodMonths={period} until={until} />
         <span className="flex-1" />
         <button type="button" onClick={onCancel} className="h-9 rounded-[10px] border border-border/70 bg-secondary px-3.5 text-[13px] font-semibold transition-colors hover:bg-secondary/70">
           {t('admin.cancel')}

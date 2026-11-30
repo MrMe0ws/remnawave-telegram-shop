@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '@/lib/api'
 import { useToast } from '@/components/ui/toast'
 import { formatAdminApiError } from '../utils/formatAdminApiError'
-import { formatDate, formatMoney, type InfraNode } from './infraModel'
+import { formatDate, formatMoney, noonOf, type InfraNode } from './infraModel'
 
 export const INFRA_QUERY_KEYS = {
   overview: ['admin-infra-overview'],
@@ -36,6 +36,8 @@ export type InfraPayInput = {
   amount: number
   billedAt: Date
   periodMonths: number
+  /** Продлить ноды до этой даты (вместо сдвига на periodMonths). */
+  until?: Date | null
   nodes: InfraNode[]
   /** Цена каждой ноды (для общего счёта) — запоминается на следующий раз. */
   prices?: Record<string, number | undefined>
@@ -70,6 +72,7 @@ export function useInfraPay(onFlash: (billingUuids: string[]) => void) {
           amount: Math.round(p.amount * 100) / 100,
           billed_at: p.billedAt.toISOString(),
           period_months: p.periodMonths,
+          next_billing_at: p.until ? noonOf(p.until).toISOString() : undefined,
           nodes: p.nodes.map((n) => ({ billing_uuid: n.billingUuid, price: p.prices?.[n.billingUuid] })),
         })
         await invalidate()

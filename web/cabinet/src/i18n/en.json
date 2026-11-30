@@ -3613,6 +3613,8 @@
           "today": "Today",
           "yesterday": "Yesterday",
           "otherDate": "Other date",
+          "until": "until {{date}}",
+          "untilLabel": "Extend until",
           "plusYear": "+1 year",
           "submit": "Record {{amount}}",
           "lastTime": "last time: {{amount}} · {{date}}",
@@ -3636,7 +3638,9 @@
           "unknownPrices_one": "{{count}} node has no price — enter the invoice amount",
           "unknownPrices_other": "{{count}} nodes have no price — enter the invoice amount",
           "summaryShift_one": "Will move {{count}} node date by {{period}}",
-          "summaryShift_other": "Will move {{count}} node dates by {{period}}"
+          "summaryShift_other": "Will move {{count}} node dates by {{period}}",
+          "summaryUntil_one": "Will extend {{count}} node until {{date}}",
+          "summaryUntil_other": "Will extend {{count}} nodes until {{date}}"
         },
         "menu": {
           "title": "Actions",

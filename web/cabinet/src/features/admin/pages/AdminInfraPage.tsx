@@ -72,7 +72,7 @@ export default function AdminInfraPage() {
 
   const inlinePay = useCallback(
     async (n: InfraNode, v: InlinePayValues) => {
-      const ok = await pay({ providerUuid: n.providerUuid, providerName: n.providerName, amount: v.amount, billedAt: v.billedAt, periodMonths: v.periodMonths, nodes: [n] })
+      const ok = await pay({ providerUuid: n.providerUuid, providerName: n.providerName, amount: v.amount, billedAt: v.billedAt, periodMonths: v.periodMonths, until: v.until, nodes: [n] })
       if (ok) setExpanded(null)
       return ok
     },

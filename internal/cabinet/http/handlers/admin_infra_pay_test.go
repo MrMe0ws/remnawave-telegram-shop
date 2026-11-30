@@ -308,11 +308,14 @@ func TestInfraPay_Validation(t *testing.T) {
 	ok := map[string]any{"provider_uuid": p.prov.String(), "amount": 5, "billed_at": "2026-11-26", "period_months": 1,
 		"nodes": []map[string]any{{"billing_uuid": p.billing[0].String()}}}
 	cases := map[string]func(m map[string]any){
-		"чужой провайдер":  func(m map[string]any) { m["provider_uuid"] = uuid.New().String() },
-		"нулевая сумма":    func(m map[string]any) { m["amount"] = 0 },
-		"период 0":         func(m map[string]any) { m["period_months"] = 0 },
-		"дата не парсится": func(m map[string]any) { m["billed_at"] = "вчера" },
-		"неизвестная нода": func(m map[string]any) { m["nodes"] = []map[string]any{{"billing_uuid": uuid.New().String()}} },
+		"чужой провайдер":     func(m map[string]any) { m["provider_uuid"] = uuid.New().String() },
+		"нулевая сумма":       func(m map[string]any) { m["amount"] = 0 },
+		"период 0":            func(m map[string]any) { m["period_months"] = 0 },
+		"дата не парсится":    func(m map[string]any) { m["billed_at"] = "вчера" },
+		"неизвестная нода":    func(m map[string]any) { m["nodes"] = []map[string]any{{"billing_uuid": uuid.New().String()}} },
+		"дата до оплаты":      func(m map[string]any) { m["next_billing_at"] = "2026-11-20" },
+		"дата не парсится2":   func(m map[string]any) { m["next_billing_at"] = "потом" },
+		"дата слишком далеко": func(m map[string]any) { m["next_billing_at"] = "2030-01-01" },
 	}
 	for name, mut := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -359,5 +362,25 @@ func TestInfraPayUndo(t *testing.T) {
 	}
 	if len(p.deletedHist) != 1 || len(store.deleted) != 1 || store.deleted[0] != hid {
 		t.Errorf("история/привязки не удалены: %v %v", p.deletedHist, store.deleted)
+	}
+}
+
+func TestInfraPay_CustomDateKeepsPeriodAndPrice(t *testing.T) {
+	h, p, store := newPayFixture(t)
+	price := 4.0
+	store.meta = map[uuid.UUID]database.InfraNodeMeta{p.nodeUUIDs[0]: {NodeUUID: p.nodeUUIDs[0], Price: &price, PeriodMonths: 3}}
+	rec := doPay(h, map[string]any{
+		"provider_uuid": p.prov.String(), "amount": 9, "billed_at": "2026-11-26", "period_months": 1,
+		"next_billing_at": "2026-12-21T12:00:00+03:00",
+		"nodes":           []map[string]any{{"billing_uuid": p.billing[0].String()}},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := p.dates[p.billing[0]].In(infraTZ).Format("2006-01-02"); got != "2026-12-21" {
+		t.Errorf("дата = %s, want 2026-12-21", got)
+	}
+	if m := store.meta[p.nodeUUIDs[0]]; m.Price == nil || *m.Price != 4 || m.PeriodMonths != 3 {
+		t.Errorf("цена/период должны остаться прежними: %+v", m)
 	}
 }

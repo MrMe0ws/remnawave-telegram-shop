@@ -266,11 +266,14 @@ type infraPayNodeReq struct {
 }
 
 type infraPayReq struct {
-	ProviderUUID string            `json:"provider_uuid"`
-	Amount       float64           `json:"amount"`
-	BilledAt     string            `json:"billed_at"`
-	PeriodMonths int               `json:"period_months"`
-	Nodes        []infraPayNodeReq `json:"nodes"`
+	ProviderUUID string  `json:"provider_uuid"`
+	Amount       float64 `json:"amount"`
+	BilledAt     string  `json:"billed_at"`
+	PeriodMonths int     `json:"period_months"`
+	// Точная новая дата оплаты нод вместо сдвига на period_months («Продлить до …»).
+	// Период и цена нод при этом не меняются: неизвестно, на сколько месяцев хватит суммы.
+	NextBillingAt string            `json:"next_billing_at,omitempty"`
+	Nodes         []infraPayNodeReq `json:"nodes"`
 }
 
 type infraPayNodeResult struct {
@@ -339,6 +342,14 @@ func (h *AdminInfraHandler) Pay(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.Error(w, "invalid billed_at", http.StatusBadRequest)
 		return
+	}
+	var until time.Time
+	if req.NextBillingAt != "" {
+		until, err = parseFlexDate(req.NextBillingAt)
+		if err != nil || !until.After(billedAt) || until.After(billedAt.AddDate(0, infraMaxPeriodMonths, 1)) {
+			http.Error(w, "invalid next_billing_at", http.StatusBadRequest)
+			return
+		}
 	}
 	ids := make([]uuid.UUID, 0, len(req.Nodes))
 	seen := map[uuid.UUID]bool{}
@@ -416,6 +427,9 @@ func (h *AdminInfraHandler) Pay(w http.ResponseWriter, r *http.Request) {
 	for _, id := range ids {
 		n := byBilling[id]
 		next := addMonthsClamped(n.NextBillingAt, req.PeriodMonths)
+		if !until.IsZero() {
+			next = until
+		}
 		if _, err := h.rw.PatchInfraBillingNodes(ctx, remnawave.UpdateInfraBillingNodeRequest{UUIDs: []uuid.UUID{id}, NextBillingAt: next}); err != nil {
 			slog.Error("admin infra pay: shift node date", "billing", id, "error", err)
 			h.rollbackPay(ctx, historyUUID, results)
@@ -457,7 +471,8 @@ func (h *AdminInfraHandler) savePayMeta(ctx context.Context, req infraPayReq, id
 	for i, id := range ids {
 		n := byBilling[id]
 		price := req.Nodes[i].Price
-		if price == nil && len(ids) == 1 {
+		custom := req.NextBillingAt != ""
+		if price == nil && len(ids) == 1 && !custom {
 			v := req.Amount
 			price = &v
 		}
@@ -466,7 +481,11 @@ func (h *AdminInfraHandler) savePayMeta(ctx context.Context, req infraPayReq, id
 				price = m.Price
 			}
 		}
-		if err := h.meta.UpsertNodeMeta(ctx, n.NodeUUID, price, req.PeriodMonths); err != nil {
+		period := req.PeriodMonths
+		if m, ok := existing[n.NodeUUID]; ok && custom {
+			period = m.PeriodMonths
+		}
+		if err := h.meta.UpsertNodeMeta(ctx, n.NodeUUID, price, period); err != nil {
 			slog.Error("admin infra pay: save meta", "node", n.NodeUUID, "error", err)
 		}
 		if historyUUID != nil {

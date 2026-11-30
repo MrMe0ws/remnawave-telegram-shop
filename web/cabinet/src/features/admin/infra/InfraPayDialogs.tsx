@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { Spinner } from '@/components/ui/spinner'
 import { AdminModal } from '../components/AdminModal'
 import { NodeSidePanel } from '../nodes/NodeSidePanel'
-import { daysUntil, formatDate, formatMoney, formatShortDate, startOfDay, type InfraNode } from './infraModel'
+import { addMonthsClamped, dayAfter, daysUntil, formatDate, formatMoney, formatShortDate, startOfDay, type InfraNode } from './infraModel'
 import {
   DateChips,
   DueBadge,
@@ -112,6 +112,7 @@ export function InfraBillPay({
   const amount = parseAmount(amountStr)
   const [date, setDate] = useState(() => startOfDay(new Date()))
   const [period, setPeriod] = useState<number>(() => picked[0]?.periodMonths ?? 1)
+  const [until, setUntil] = useState<Date | null>(null)
 
   const chooseProvider = (uuid: string) => {
     setProv(uuid)
@@ -137,6 +138,7 @@ export function InfraBillPay({
       amount,
       billedAt: date,
       periodMonths: period,
+      until,
       nodes: picked,
       prices: Object.fromEntries(picked.map((n) => [n.billingUuid, n.price ?? undefined])),
     })
@@ -228,12 +230,12 @@ export function InfraBillPay({
         </div>
         <div>
           <FieldLabel>{t('admin.infra.pay.extend')}</FieldLabel>
-          <PeriodChips value={period} onChange={setPeriod} />
+          <PeriodChips value={period} onChange={setPeriod} until={until} onUntil={setUntil} untilMin={dayAfter(date)} untilDefault={picked[0] ? addMonthsClamped(picked[0].nextBillingAt, period) : undefined} />
         </div>
       </div>
       <div>
         <FieldLabel>{t('admin.infra.bill.newDates')}</FieldLabel>
-        <PayPreview nodes={picked} periodMonths={period} column />
+        <PayPreview nodes={picked} periodMonths={period} until={until} column />
       </div>
     </div>
   )
@@ -244,7 +246,9 @@ export function InfraBillPay({
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.07] px-3 py-2.5 text-[12.5px] leading-relaxed text-muted-foreground">
           {t('admin.infra.bill.summaryRecord', { amount: formatMoney(amount), provider: provider.name })}
           <br />
-          {picked.length > 0
+          {picked.length > 0 && until
+            ? t('admin.infra.bill.summaryUntil', { count: picked.length, date: formatDate(until, i18n.language) })
+            : picked.length > 0
             ? t('admin.infra.bill.summaryShift', { count: picked.length, period: period === 12 ? t('admin.infra.pay.plusYear') : t('admin.infra.pay.plusMonths', { count: period }) })
             : t('admin.infra.bill.summaryNoNodes')}
         </div>
@@ -315,11 +319,12 @@ function NodePaySheetBody({ node, paying, onPay, onClose }: { node: InfraNode; p
   const [amountStr, setAmountStr] = useState(node.price != null ? node.price.toFixed(2) : '')
   const [date, setDate] = useState(() => startOfDay(new Date()))
   const [period, setPeriod] = useState(node.periodMonths)
+  const [until, setUntil] = useState<Date | null>(null)
   const amount = parseAmount(amountStr)
   const step = (d: number) => setAmountStr(Math.max(0, (parseAmount(amountStr) || 0) + d).toFixed(2))
   const submit = async () => {
     if (!amount) return
-    const ok = await onPay({ providerUuid: node.providerUuid, providerName: node.providerName, amount, billedAt: date, periodMonths: period, nodes: [node] })
+    const ok = await onPay({ providerUuid: node.providerUuid, providerName: node.providerName, amount, billedAt: date, periodMonths: period, until, nodes: [node] })
     if (ok) onClose()
   }
   const days = daysUntil(node.nextBillingAt)
@@ -345,9 +350,9 @@ function NodePaySheetBody({ node, paying, onPay, onClose }: { node: InfraNode; p
       </div>
       <div>
         <FieldLabel>{t('admin.infra.pay.extend')}</FieldLabel>
-        <PeriodChips value={period} onChange={setPeriod} scroll />
+        <PeriodChips value={period} onChange={setPeriod} until={until} onUntil={setUntil} untilMin={dayAfter(date)} untilDefault={addMonthsClamped(node.nextBillingAt, period)} scroll />
       </div>
-      <PayPreview nodes={[node]} periodMonths={period} />
+      <PayPreview nodes={[node]} periodMonths={period} until={until} />
       <SubmitButton big amount={amount} disabled={!amount} paying={paying} onClick={() => void submit()} />
     </div>
   )

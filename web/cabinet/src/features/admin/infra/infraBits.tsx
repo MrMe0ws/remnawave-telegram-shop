@@ -194,24 +194,88 @@ export function DateChips({ value, onChange, className }: { value: Date; onChang
   )
 }
 
-/** Период продления: +1 / +3 / +6 мес / +1 год (и текущий, если он нестандартный). */
-export function PeriodChips({ value, onChange, className, scroll }: { value: number; onChange: (m: number) => void; className?: string; scroll?: boolean }) {
-  const { t } = useTranslation()
+/**
+ * Период продления: +1 / +3 / +6 мес / +1 год (и текущий, если он нестандартный).
+ * С `onUntil` — ещё чип «Другая дата»: продлить до конкретного дня, когда сумма покрывает не ровно месяцы.
+ */
+export function PeriodChips({
+  value,
+  onChange,
+  className,
+  scroll,
+  until,
+  onUntil,
+  untilMin,
+  untilDefault,
+}: {
+  value: number
+  onChange: (m: number) => void
+  className?: string
+  scroll?: boolean
+  until?: Date | null
+  onUntil?: (d: Date | null) => void
+  untilMin?: Date
+  /** С какой даты открыть календарь, пока своя не выбрана (обычно — что дал бы текущий период). */
+  untilDefault?: Date
+}) {
+  const { t, i18n } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const btnRef = useRef<HTMLButtonElement>(null)
   const choices: number[] = [...PERIOD_CHOICES]
   if (!choices.includes(value)) choices.splice(choices.findIndex((c) => c > value) === -1 ? choices.length : choices.findIndex((c) => c > value), 0, value)
   return (
     <div className={cn('flex gap-1.5', scroll ? 'overflow-x-auto [scrollbar-width:none]' : 'flex-wrap', className)}>
       {choices.map((m) => (
-        <button key={m} type="button" className={chipClass(value === m)} onClick={() => onChange(m)}>
+        <button
+          key={m}
+          type="button"
+          className={chipClass(!until && value === m)}
+          onClick={() => {
+            onChange(m)
+            onUntil?.(null)
+          }}
+        >
           {m === 12 ? t('admin.infra.pay.plusYear') : t('admin.infra.pay.plusMonths', { count: m })}
         </button>
       ))}
+      {onUntil && (
+        <>
+          <button ref={btnRef} type="button" className={chipClass(!!until)} onClick={() => setOpen((v) => !v)}>
+            <CalendarDays className="size-3.5" aria-hidden />
+            {until ? t('admin.infra.pay.until', { date: formatDate(until, i18n.language) }) : t('admin.infra.pay.otherDate')}
+          </button>
+          <PromoPopover anchorRef={btnRef} open={open} onClose={() => setOpen(false)} width={300} label={t('admin.infra.pay.untilLabel')}>
+            <AdminDatePicker
+              value={until ?? (untilDefault ? startOfDay(untilDefault) : null)}
+              minDate={untilMin}
+              showTime={false}
+              onChange={(d) => {
+                onUntil(startOfDay(d))
+                setOpen(false)
+              }}
+            />
+          </PromoPopover>
+        </>
+      )}
     </div>
   )
 }
 
 /** «Латвия: 24.11 → 24.12.2026» для каждой оплачиваемой ноды. */
-export function PayPreview({ nodes, periodMonths, className, column }: { nodes: InfraNode[]; periodMonths: number; className?: string; column?: boolean }) {
+export function PayPreview({
+  nodes,
+  periodMonths,
+  until,
+  className,
+  column,
+}: {
+  nodes: InfraNode[]
+  periodMonths: number
+  /** Продлить до этой даты вместо сдвига на месяцы. */
+  until?: Date | null
+  className?: string
+  column?: boolean
+}) {
   const { t, i18n } = useTranslation()
   if (!nodes.length) return <p className={cn('text-[12.5px] text-muted-foreground', className)}>{t('admin.infra.pay.pickNodes')}</p>
   return (
@@ -222,7 +286,7 @@ export function PayPreview({ nodes, periodMonths, className, column }: { nodes: 
           <span className="truncate">{n.name}:</span>
           <span className="tabular-nums">{formatShortDate(n.nextBillingAt, i18n.language)}</span>
           <ArrowRight className="size-3.5 shrink-0 text-emerald-500" aria-hidden />
-          <b className="font-semibold tabular-nums text-foreground">{formatDate(addMonthsClamped(n.nextBillingAt, periodMonths), i18n.language)}</b>
+          <b className="font-semibold tabular-nums text-foreground">{formatDate(until ?? addMonthsClamped(n.nextBillingAt, periodMonths), i18n.language)}</b>
         </span>
       ))}
     </div>
