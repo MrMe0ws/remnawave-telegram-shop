@@ -22,11 +22,12 @@ import { copyToClipboard } from '@/lib/clipboard'
 import { hapticTap } from '@/lib/haptic'
 import { cn } from '@/lib/utils'
 import type { AdminRowChecksDTO } from '@/lib/api'
-import type { AdminNodeDTO, AdminNodeState } from '@/lib/types/admin'
+import type { AdminNodeCertSummaryDTO, AdminNodeDTO, AdminNodeState } from '@/lib/types/admin'
 import { AdminStatusRowChecks } from '../components/AdminStatusRowChecks'
 import { CountryFlag } from '../components/CountryFlag'
 import { faviconSrcFromUrl } from '../utils/normalizeUrl'
 import { formatBitrate, formatBytes, formatUptime } from './format'
+import { NodeCertChip } from './NodeCerts'
 
 export type NodeLayout = 'row' | 'card'
 
@@ -374,12 +375,15 @@ function NodeCardImpl({
   node,
   layout,
   checks,
+  certs,
   reserveHandle = false,
   onOpen,
 }: {
   node: AdminNodeDTO
   layout: NodeLayout
   checks?: NodeChecks
+  /** Отслеживаемые домены ноды — замок рядом с провайдером. */
+  certs?: AdminNodeCertSummaryDTO[]
   reserveHandle?: boolean
   /** Клик по карточке (не по кнопке внутри неё) открывает окно ноды. */
   onOpen?: () => void
@@ -426,7 +430,10 @@ function NodeCardImpl({
           </div>
         </div>
         <div className="flex min-w-0 flex-col items-start gap-1.5">
-          <ProviderBadge node={node} />
+          <div className="flex max-w-full items-center gap-1.5">
+            <ProviderBadge node={node} />
+            <NodeCertChip certs={certs} />
+          </div>
           <Address value={node.address} className="max-w-full" />
         </div>
         <TrafficBlock node={node} />
@@ -449,7 +456,10 @@ function NodeCardImpl({
     >
       <Title node={node} />
       <div className="flex items-center justify-between gap-2.5">
-        <ProviderBadge node={node} />
+        <span className="flex min-w-0 items-center gap-1.5">
+          <ProviderBadge node={node} />
+          <NodeCertChip certs={certs} />
+        </span>
         <Address value={node.address} className="justify-end" />
       </div>
       <TrafficBlock node={node} />

@@ -51,6 +51,7 @@ import (
 	"remnawave-tg-shop-bot/internal/notification"
 	botpayment "remnawave-tg-shop-bot/internal/payment"
 	"remnawave-tg-shop-bot/internal/promo"
+	"remnawave-tg-shop-bot/internal/nodecert"
 	"remnawave-tg-shop-bot/internal/remnawave"
 	"remnawave-tg-shop-bot/internal/statusprobe"
 	"remnawave-tg-shop-bot/internal/sync"
@@ -411,6 +412,11 @@ func Mount(ctx context.Context, mux *http.ServeMux, pool *pgxpool.Pool, paymentS
 	notificationsHandler := handlers.NewNotifications(linkRepo, notifySvc)
 	adminInfraHandler := handlers.NewAdminInfra(rw, infraBillingRepo)
 	adminNodesHandler := handlers.NewAdminNodes(rw)
+	if rw != nil {
+		// Сертификаты доменов нод: оповещения шлёт фоновая проверка в main, окну они не нужны.
+		nodeCertStore := nodecert.NewStore(pool)
+		adminNodesHandler.SetCerts(nodecert.NewService(nodeCertStore, rw, nil), nodeCertStore)
+	}
 	adminSettingsHandler := handlers.NewAdminSettings(runtimeSettingsRepo)
 	adminSettingsHandler.SetChannelGate(channelGateSvc)
 	adminSquadsHandler := handlers.NewAdminSquads(rw)
@@ -1828,6 +1834,15 @@ func registerAPIRoutes(
 			middleware.RequireAdmin(adminChecker),
 			middleware.CSRF(),
 			middleware.RateLimit(adminAcctLim, accountKey("admin_nodes")),
+		),
+	)
+	api.Handle("/cabinet/api/admin/nodes/certs",
+		middleware.Chain(
+			http.HandlerFunc(adminNodes.CertsSummary),
+			middleware.RequireAuth(jwtIssuer),
+			middleware.RequireAdmin(adminChecker),
+			middleware.CSRF(),
+			middleware.RateLimit(adminAcctLim, accountKey("admin_nodes_certs")),
 		),
 	)
 	api.Handle("/cabinet/api/admin/nodes/reorder",

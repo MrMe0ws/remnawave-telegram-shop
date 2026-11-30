@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"log"
 	"log/slog"
 	"net/http"
@@ -27,6 +28,7 @@ import (
 	"remnawave-tg-shop-bot/internal/handler"
 	"remnawave-tg-shop-bot/internal/heleket"
 	"remnawave-tg-shop-bot/internal/moynalog"
+	"remnawave-tg-shop-bot/internal/nodecert"
 	"remnawave-tg-shop-bot/internal/notification"
 	"remnawave-tg-shop-bot/internal/payment"
 	"remnawave-tg-shop-bot/internal/platega"
@@ -320,6 +322,12 @@ func main() {
 	adminEventsScheduler := adminEventsJobs(adminEventStore)
 	adminEventsScheduler.Start()
 	schedulers = append(schedulers, adminEventsScheduler)
+
+	// Сертификаты доменов нод: раз в 6 часов проверяем отслеживаемые домены и пишем админу
+	// в вид «Серверы» за 14/7/3/1 день и когда сертификат истёк.
+	nodeCertScheduler := nodeCertChecker(nodecert.NewService(nodecert.NewStore(pool), remnawaveClient, nodeCertAlert(tm)))
+	nodeCertScheduler.Start()
+	schedulers = append(schedulers, nodeCertScheduler)
 
 	// Ноды панели для «Мониторинга»: раз в минуту, «упала / поднялась» и счётчик в сети.
 	nodeWatcher := adminevents.NewNodeWatcher(func(c context.Context) ([]adminevents.NodeStatus, error) {
@@ -1195,6 +1203,45 @@ func partnerHoldReleaser(partners *database.PartnerRepository) *cron.Cron {
 
 // adminEventsJobs — фоновые задачи журнала «Мониторинга»: раз в час отметить
 // истёкшие подписки, раз в сутки — сводка по ним и очистка старых строк.
+// nodeCertChecker — проверка сертификатов доменов нод раз в 6 часов (в :15, чтобы не совпасть с другими задачами).
+func nodeCertChecker(svc *nodecert.Service) *cron.Cron {
+	c := newCron()
+	if _, err := c.AddFunc("15 */6 * * *", func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		if err := svc.CheckAll(ctx); err != nil {
+			slog.Error("node certs: check all", "error", err)
+		}
+	}); err != nil {
+		panic(err)
+	}
+	return c
+}
+
+// nodeCertAlert — текст оповещения о сертификате; вид «Серверы» выключен — не шлём и не отмечаем.
+func nodeCertAlert(tm *translation.Manager) nodecert.AlertFunc {
+	return func(ctx context.Context, d nodecert.Domain, nodeName string, days int) (bool, error) {
+		if _, ok := adminalert.Resolve(config.AdminAlertServers); !ok {
+			return false, nil
+		}
+		lang := config.DefaultLanguage()
+		date := ""
+		if d.NotAfter != nil {
+			date = d.NotAfter.Format("02.01.2006")
+		}
+		var text string
+		if days < 0 {
+			text = fmt.Sprintf(tm.GetText(lang, "admin_node_cert_expired"), html.EscapeString(d.Domain), html.EscapeString(nodeName), date)
+		} else {
+			text = fmt.Sprintf(tm.GetText(lang, "admin_node_cert_expiring"), days, html.EscapeString(d.Domain), html.EscapeString(nodeName), date, html.EscapeString(d.Issuer))
+		}
+		if err := adminalert.Send(ctx, config.AdminAlertServers, text, nil); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+}
+
 func adminEventsJobs(store *adminevents.Store) *cron.Cron {
 	c := newCron()
 	add := func(spec string, fn func(ctx context.Context)) {

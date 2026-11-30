@@ -78,6 +78,8 @@ import type {
   AdminNodeOptionsDTO,
   AdminConfigProfileDTO,
   AdminHostDTO,
+  AdminNodeCertsDTO,
+  AdminNodesCertsDTO,
   AdminHostPatchBody,
   AdminNodeInboundTreeDTO,
   AdminNodeUsageDTO,
@@ -2258,6 +2260,20 @@ export const api = {
   adminNodeUsage: (uuid: string, p: { start: string; end: string; top: number }) =>
     request<AdminNodeUsageDTO>('GET', `/admin/nodes/${uuid}/usage?start=${p.start}&end=${p.end}&top=${p.top}`),
   adminNodeSessions: (uuid: string) => request<AdminNodeSessionsDTO>('GET', `/admin/nodes/${uuid}/sessions`),
+  /** Сертификаты доменов: замок в списке нод — только отслеживаемые домены. */
+  adminNodesCerts: () => request<AdminNodesCertsDTO>('GET', '/admin/nodes/certs'),
+  adminNodeCerts: (uuid: string) => request<AdminNodeCertsDTO>('GET', `/admin/nodes/${uuid}/certs`),
+  adminNodeCertAdd: (uuid: string, body: { domain: string; port: number }) =>
+    request<AdminNodeCertsDTO>('POST', `/admin/nodes/${uuid}/certs`, body),
+  adminNodeCertWatch: (uuid: string, body: { domain: string; port: number; watch: boolean }) =>
+    request<AdminNodeCertsDTO>('PATCH', `/admin/nodes/${uuid}/certs`, body),
+  adminNodeCertRemove: (uuid: string, domain: string, port: number) =>
+    request<AdminNodeCertsDTO>(
+      'DELETE',
+      `/admin/nodes/${uuid}/certs?domain=${encodeURIComponent(domain)}&port=${port}`,
+    ),
+  adminNodeCertsCheck: (uuid: string) => request<AdminNodeCertsDTO>('POST', `/admin/nodes/${uuid}/certs/check`),
+  adminNodeCertsUnhide: (uuid: string) => request<AdminNodeCertsDTO>('POST', `/admin/nodes/${uuid}/certs/unhide`),
   adminHost: (uuid: string) => request<AdminHostDTO>('GET', `/admin/hosts/${uuid}`),
   adminHostPatch: (uuid: string, body: AdminHostPatchBody) => request<AdminHostDTO>('PATCH', `/admin/hosts/${uuid}`, body),
   adminHostDelete: (uuid: string) => request<{ ok: boolean }>('DELETE', `/admin/hosts/${uuid}`),

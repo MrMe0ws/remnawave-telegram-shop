@@ -131,6 +131,7 @@ func (h *AdminNodesHandler) invalidate() {
 //	DELETE /admin/nodes/{uuid}                 — удалить ноду
 //	PATCH  /admin/nodes/{uuid}                 — правка полей
 //	GET    /admin/nodes/{uuid}/{secret-key|metadata|hosts|inbound-tree|usage|sessions}
+//	*      /admin/nodes/{uuid}/certs[/check|/unhide] — сертификаты доменов (admin_node_certs.go)
 //
 // Все изменения пишутся в журнал: кто из админов что сделал с какой нодой.
 func (h *AdminNodesHandler) Item(w http.ResponseWriter, r *http.Request) {
@@ -187,6 +188,13 @@ func (h *AdminNodesHandler) Item(w http.ResponseWriter, r *http.Request) {
 
 	case len(parts) == 1 && r.Method == http.MethodPatch:
 		h.patchNode(w, r, nodeID)
+
+	case len(parts) >= 2 && len(parts) <= 3 && parts[1] == "certs":
+		sub := ""
+		if len(parts) == 3 {
+			sub = parts[2]
+		}
+		h.nodeCerts(w, r, nodeID, sub)
 
 	case len(parts) == 2 && r.Method == http.MethodGet:
 		switch parts[1] {

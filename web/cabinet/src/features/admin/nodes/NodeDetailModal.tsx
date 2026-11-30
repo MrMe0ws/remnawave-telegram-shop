@@ -60,6 +60,7 @@ import { NodeProfilesPanel } from './NodeProfilesPanel'
 import { NodeSidePanels, type NodeSidePanelKind } from './NodeSidePanels'
 import { buildPatch, sameDraft, toDraft, validateDraft, type NodeDraft } from './nodeForm'
 import { useHoverTip } from './HoverTip'
+import { NodeCertsSection } from './NodeCerts'
 
 /** Тон состояния: цвет значка «Подробностей» и кнопки питания. */
 const STATE_TONE: Record<AdminNodeState, { icon: LucideIcon; box: string }> = {
@@ -933,6 +934,8 @@ export function NodeDetailModal({ uuid, onClose }: { uuid: string | null; onClos
                   </div>
                 )}
               </AdminSectionCard>
+
+              <NodeCertsSection uuid={node.uuid} className="max-lg:order-8" />
             </div>
           </div>
         )}

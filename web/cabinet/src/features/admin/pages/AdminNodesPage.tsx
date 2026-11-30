@@ -31,6 +31,7 @@ import { useMinBusy } from '../hooks/useMinBusy'
 import { useSortableList } from '../hooks/useSortableList'
 import { NodeCard, type NodeChecks, type NodeLayout } from '../nodes/NodeCard'
 import { NodeDetailModal } from '../nodes/NodeDetailModal'
+import { useNodesCerts } from '../nodes/NodeCerts'
 import { splitBitrate } from '../nodes/format'
 import {
   NODE_FILTER_KEYS,
@@ -147,6 +148,7 @@ export default function AdminNodesPage() {
   const qc = useQueryClient()
   const q = useAdminNodes()
   const checksByNode = useNodeChecks()
+  const certsByNode = useNodesCerts()
   // «Обновить» крутится только по нажатию (фоновый опрос раз в 5 с её не трогает) и не меньше 0,8 с.
   const [manualRefresh, setManualRefresh] = useState(false)
   const refreshSpin = useMinBusy(manualRefresh, 800)
@@ -453,6 +455,7 @@ export default function AdminNodesPage() {
                   node={n}
                   layout={layout}
                   checks={checksByNode.get(n.uuid)}
+                  certs={certsByNode[n.uuid]}
                   reserveHandle={canReorder}
                   onOpen={() => openNode(n.uuid)}
                 />

@@ -1156,6 +1156,46 @@ export interface AdminPartnerTermsInput {
 
 export type AdminNodeState = 'online' | 'offline' | 'connecting' | 'disabled'
 
+/** Код ошибки проверки сертификата (переводит кабинет). */
+export type AdminNodeCertError = 'timeout' | 'refused' | 'dns' | 'tls' | 'mismatch'
+
+/** Домен ноды, у которого бот может следить за сроком TLS-сертификата. */
+export interface AdminNodeCertDTO {
+  domain: string
+  port: number
+  /** profile — TLS-инбаунд профиля, host — хост панели, address — адрес ноды, manual — добавлен вручную. */
+  source: 'profile' | 'host' | 'address' | 'manual'
+  source_name?: string
+  watch: boolean
+  issuer?: string
+  /** RFC3339; null — ещё не проверяли. */
+  expires_at: string | null
+  /** Целых дней до окончания, -1 — истёк, null — ещё не проверяли. */
+  days_left: number | null
+  error?: AdminNodeCertError | string
+  /** node — через IP ноды с SNI домена, dns — по самому домену. */
+  via?: 'node' | 'dns' | string
+  checked_at: string | null
+}
+
+export interface AdminNodeCertsDTO {
+  items: AdminNodeCertDTO[]
+  /** Сколько найденных доменов убрано из списка. */
+  hidden: number
+}
+
+/** Отслеживаемые домены ноды для замка в списке. */
+export interface AdminNodeCertSummaryDTO {
+  domain: string
+  port: number
+  days_left: number | null
+  error?: string
+}
+
+export interface AdminNodesCertsDTO {
+  nodes: Record<string, AdminNodeCertSummaryDTO[]>
+}
+
 export interface AdminNodeDTO {
   uuid: string
   name: string

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"remnawave-tg-shop-bot/internal/nodecert"
 	"remnawave-tg-shop-bot/internal/remnawave"
 )
 
@@ -24,6 +25,10 @@ type AdminNodesHandler struct {
 	mu      sync.Mutex
 	cached  []remnawave.NodeOverview
 	cacheAt time.Time
+
+	// certs/certStore — «Сертификаты» в окне ноды (admin_node_certs.go).
+	certs     *nodecert.Service
+	certStore *nodecert.Store
 }
 
 func NewAdminNodes(rw *remnawave.Client) *AdminNodesHandler {
