@@ -154,6 +154,12 @@ func baseRuntimeSettings() []SettingField {
 			Current: func() string { return boolStr(conf.isPlategaEnabled) },
 		},
 		{
+			Key: "CISPAY_ENABLED", Group: "payments", Type: SettingBool, Instant: true,
+			Apply: applyPaymentToggle(CispayHasCredentials, cispayCredentialsHint,
+				func(v bool) { conf.isCispayEnabled = v }),
+			Current: func() string { return boolStr(conf.isCispayEnabled) },
+		},
+		{
 			Key: "HELEKET_ENABLED", Group: "payments", Type: SettingBool, Instant: true,
 			Apply: applyPaymentToggle(HeleketHasCredentials, heleketCredentialsHint,
 				func(v bool) { conf.isHeleketEnabled = v }),
@@ -170,9 +176,19 @@ func baseRuntimeSettings() []SettingField {
 			Current: plategaPaymentMethodsCurrent(),
 		},
 		{
+			Key: "CISPAY_PAYMENT_METHODS", Group: "payments", Type: SettingText,
+			Apply:   applyCispayPaymentMethods(),
+			Current: cispayPaymentMethodsCurrent(),
+		},
+		{
 			Key: "CABINET_CHECKOUT_DEFAULT_METHOD", Group: "payments", Type: SettingText,
 			Apply:   applyCheckoutDefaultMethod(),
 			Current: checkoutDefaultMethodCurrent(),
+		},
+		{
+			Key: "CABINET_PAYMENT_METHOD_LABELS", Group: "payments", Type: SettingText,
+			Apply:   applyPaymentMethodLabels(),
+			Current: paymentMethodLabelsCurrent(),
 		},
 
 		// --- moynalog ---
@@ -843,6 +859,8 @@ func floatStr(v float64) string {
 
 const plategaCredentialsHint = "set PLATEGA_MERCHANT_ID and PLATEGA_SECRET in .env first"
 
+const cispayCredentialsHint = "set CISPAY_SHOP_ID and CISPAY_API_KEY in .env first"
+
 const heleketCredentialsHint = "set HELEKET_MERCHANT_ID and HELEKET_API_KEY in .env first"
 
 // applyPaymentToggle — переключатель способа оплаты, который нельзя включить
@@ -1018,6 +1036,9 @@ func moynalogReceiptForCurrent() string {
 	}
 	if conf.moynalogReceiptPlatega {
 		parts = append(parts, "platega")
+	}
+	if conf.moynalogReceiptCispay {
+		parts = append(parts, "cispay")
 	}
 	if conf.moynalogReceiptCrypto {
 		parts = append(parts, "crypto")

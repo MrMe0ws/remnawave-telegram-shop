@@ -160,6 +160,10 @@ var CheckoutMethodProviders = []string{
 	"platega_worldwide",
 	"platega_crypto",
 	"heleket",
+	"cispay",
+	"cispay_sbp",
+	"cispay_card",
+	"cispay_crypto",
 }
 
 // CheckoutMethodYookassaPrefix — начало id кнопки ЮKassa: "yookassa:sbp".

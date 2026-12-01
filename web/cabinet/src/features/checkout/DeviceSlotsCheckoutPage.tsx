@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -6,7 +6,7 @@ import { CalendarClock, Smartphone } from 'lucide-react'
 
 import { AppLayout } from '@/components/AppLayout'
 import { Button } from '@/components/ui/button'
-import { api, ApiError, SUBSCRIPTION_STALE_MS } from '@/lib/api'
+import { api, ApiError, isMethodNotAvailableForAmount, SUBSCRIPTION_STALE_MS } from '@/lib/api'
 import { useErrorHaptic } from '@/lib/haptic'
 import { formatNumber } from '@/lib/format'
 import { newIdempotencyKey } from '@/lib/utils'
@@ -92,13 +92,26 @@ export default function DeviceSlotsCheckoutPage() {
     } catch (err) {
       payWindow.cancel()
       if (err instanceof ApiError) {
-        setError(err.status === 429 ? t('errors.tooManyRequests') : t('checkout.notAvailable'))
+        setError(
+          err.status === 429
+            ? t('errors.tooManyRequests')
+            : isMethodNotAvailableForAmount(err)
+              ? t('checkout.methodNotAvailableForAmount')
+              : t('checkout.notAvailable'),
+        )
       } else {
         setError(t('errors.unknown'))
       }
       setLoading(false)
     }
   }
+
+  // Сумма в ₽ для скрытия способов с минимумом (карта cisPay от 50 ₽); Stars не считаем.
+  const methodAmountRub = preview && preview.currency !== 'STARS' ? preview.amount_rub : null
+  const { setAmountRub } = checkoutMethod
+  useEffect(() => {
+    setAmountRub(methodAmountRub)
+  }, [methodAmountRub, setAmountRub])
 
   // isPlaceholderData, а не recalculating: без сети запрос встаёт на паузу, а сумма на кнопке остаётся прошлой.
   const payDisabled = !selectedProvider || !valid || !preview || loading || isPlaceholderData

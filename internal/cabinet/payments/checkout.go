@@ -36,6 +36,7 @@ import (
 	"remnawave-tg-shop-bot/internal/heleket"
 	"remnawave-tg-shop-bot/internal/loyalty"
 	"remnawave-tg-shop-bot/internal/payment"
+	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/platega"
 	promosvc "remnawave-tg-shop-bot/internal/promo"
 	"remnawave-tg-shop-bot/internal/remnawave"
@@ -837,6 +838,12 @@ func (s *CheckoutService) ensureProviderEnabled(provider string) error {
 		if err != nil || !platega.MethodEnabled(it, config.PlategaMethodEnabled) {
 			return fmt.Errorf("%w: platega method disabled", ErrProviderDisabled)
 		}
+	case repository.CheckoutProviderCispay, repository.CheckoutProviderCispaySBP,
+		repository.CheckoutProviderCispayCard, repository.CheckoutProviderCispayCrypto:
+		it, err := mapProviderToInvoiceType(provider)
+		if err != nil || !cispay.MethodEnabled(it, config.CispayMethodEnabled) {
+			return fmt.Errorf("%w: cispay method disabled", ErrProviderDisabled)
+		}
 	case repository.CheckoutProviderHeleket:
 		if !config.IsHeleketEnabled() {
 			return fmt.Errorf("%w: heleket disabled", ErrProviderDisabled)
@@ -1005,6 +1012,11 @@ func (s *CheckoutService) withProviderOverrides(
 		if returnURL != "" {
 			ctx = context.WithValue(ctx, platega.CtxKeyReturnURL, returnURL)
 		}
+	case repository.CheckoutProviderCispay, repository.CheckoutProviderCispaySBP,
+		repository.CheckoutProviderCispayCard, repository.CheckoutProviderCispayCrypto:
+		if returnURL != "" {
+			ctx = context.WithValue(ctx, cispay.CtxKeyReturnURL, returnURL)
+		}
 	case repository.CheckoutProviderHeleket:
 		if returnURL != "" {
 			ctx = context.WithValue(ctx, heleket.CtxKeyReturnURL, returnURL)
@@ -1075,6 +1087,14 @@ func mapProviderToInvoiceType(provider string) (database.InvoiceType, error) {
 		return database.InvoiceTypePlategaWorldwide, nil
 	case repository.CheckoutProviderPlategaCrypto:
 		return database.InvoiceTypePlategaCrypto, nil
+	case repository.CheckoutProviderCispay:
+		return database.InvoiceTypeCispay, nil
+	case repository.CheckoutProviderCispaySBP:
+		return database.InvoiceTypeCispaySBP, nil
+	case repository.CheckoutProviderCispayCard:
+		return database.InvoiceTypeCispayCard, nil
+	case repository.CheckoutProviderCispayCrypto:
+		return database.InvoiceTypeCispayCrypto, nil
 	case repository.CheckoutProviderHeleket:
 		return database.InvoiceTypeHeleket, nil
 	default:
@@ -1121,6 +1141,10 @@ func paymentURLFromPurchase(p *database.Purchase) string {
 		database.InvoiceTypePlategaAcquiring, database.InvoiceTypePlategaWorldwide, database.InvoiceTypePlategaCrypto:
 		if p.PlategaURL != nil {
 			return *p.PlategaURL
+		}
+	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
+		if p.CispayURL != nil {
+			return *p.CispayURL
 		}
 	case database.InvoiceTypeHeleket:
 		if p.HeleketURL != nil {

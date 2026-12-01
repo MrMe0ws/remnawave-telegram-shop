@@ -120,10 +120,23 @@
   "platega_crypto_button": {
     "text": "₿ Crypto - Platega"
   },
+  "cispay_button": {
+    "text": "💳 cisPay"
+  },
+  "cispay_sbp_button": {
+    "text": "💳 SBP - cisPay"
+  },
+  "cispay_card_button": {
+    "text": "💳 Card - cisPay"
+  },
+  "cispay_crypto_button": {
+    "text": "₿ Crypto - cisPay"
+  },
   "heleket_button": {
     "text": "₿ Other crypto"
   },
   "pay_button": "💸 Pay",
+  "payment_method_not_available_for_amount": "This payment method is not available for this amount 😔\nPlease choose another payment method",
   "payment_provider_unavailable": "Payments are temporarily unavailable :( Please try again later or use another payment method.",
   "subscription_active": "📅 Subscription active until <b><i>%s</i></b>",
   "traffic_limit": "\n\nLimit - %s/%s gb",
@@ -286,6 +299,9 @@
   "purchase_history_method_platega_sbp": "SBP",
   "purchase_history_method_platega_card": "Card",
   "purchase_history_method_platega_crypto": "Crypto",
+  "purchase_history_method_cispay_sbp": "SBP",
+  "purchase_history_method_cispay_card": "Card",
+  "purchase_history_method_cispay_crypto": "Crypto",
   "purchase_history_method_heleket": "Other crypto",
   "purchase_history_method_stars": "Telegram Stars",
   "purchase_history_method_crypto": "Crypto",

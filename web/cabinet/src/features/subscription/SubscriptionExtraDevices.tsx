@@ -10,7 +10,8 @@ import { LegalContinueDisclaimer } from '@/components/LegalContinueDisclaimer'
 import { PlategaPaymentExpand, enabledPlategaMethods, type PlategaMethodId } from '@/components/PlategaPaymentExpand'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { api, ApiError, type HwidExtraPreviewResponse, type SubscriptionHwidExtraInfo } from '@/lib/api'
+import { api, ApiError, isMethodNotAvailableForAmount, type HwidExtraPreviewResponse, type SubscriptionHwidExtraInfo } from '@/lib/api'
+import { CISPAY_CARD_MIN_RUB, usePaymentMethodLabel } from '@/features/checkout/paymentMethods'
 import { newIdempotencyKey, cn } from '@/lib/utils'
 import { useAuthBootstrap } from '@/hooks/useAuthBootstrap'
 
@@ -24,6 +25,10 @@ type Provider =
   | 'platega_acquiring'
   | 'platega_worldwide'
   | 'platega_crypto'
+  | 'cispay'
+  | 'cispay_sbp'
+  | 'cispay_card'
+  | 'cispay_crypto'
   | 'heleket'
 
 function hwidSubpanelGridCls(open: boolean) {
@@ -42,6 +47,10 @@ const HWID_PROVIDER_ORDER: Provider[] = [
   'platega_acquiring',
   'platega_worldwide',
   'platega_crypto',
+  'cispay',
+  'cispay_sbp',
+  'cispay_card',
+  'cispay_crypto',
   'cryptopay',
   'telegram',
   'heleket',
@@ -113,6 +122,7 @@ function hwidPreviewDiscountCaption(
 
 export function SubscriptionExtraDevices({ hwid, inactive, onUpdated }: Props) {
   const { t } = useTranslation()
+  const methodLabel = usePaymentMethodLabel()
   const navigate = useNavigate()
   const { data: bootstrap } = useAuthBootstrap()
   const [panel, setPanel] = useState<Panel>('menu')
@@ -139,6 +149,10 @@ export function SubscriptionExtraDevices({ hwid, inactive, onUpdated }: Props) {
     platega_acquiring: bootstrap?.payment_providers?.platega_acquiring ?? false,
     platega_worldwide: bootstrap?.payment_providers?.platega_worldwide ?? false,
     platega_crypto: bootstrap?.payment_providers?.platega_crypto ?? false,
+    cispay: bootstrap?.payment_providers?.cispay ?? false,
+    cispay_sbp: bootstrap?.payment_providers?.cispay_sbp ?? false,
+    cispay_card: bootstrap?.payment_providers?.cispay_card ?? false,
+    cispay_crypto: bootstrap?.payment_providers?.cispay_crypto ?? false,
     heleket: bootstrap?.payment_providers?.heleket ?? false,
   }
   const firstHwidProvider = HWID_PROVIDER_ORDER.find((p) => providerEnabled[p]) ?? 'yookassa'
@@ -361,7 +375,7 @@ export function SubscriptionExtraDevices({ hwid, inactive, onUpdated }: Props) {
                     selected={provider === 'yookassa'}
                     onClick={() => setProvider('yookassa')}
                     icon={<CreditCard size={14} />}
-                    label={t('checkout.card')}
+                    label={methodLabel('yookassa:all', t('checkout.card'))}
                     hint={t('checkout.providerHintYookassa')}
                   />
                 )}
@@ -370,7 +384,7 @@ export function SubscriptionExtraDevices({ hwid, inactive, onUpdated }: Props) {
                     selected={provider === 'cryptopay'}
                     onClick={() => setProvider('cryptopay')}
                     icon={<Bitcoin size={14} />}
-                    label={t('checkout.crypto')}
+                    label={methodLabel('cryptopay', t('checkout.crypto'))}
                     hint={t('checkout.providerHintCryptopay')}
                   />
                 )}
@@ -382,12 +396,34 @@ export function SubscriptionExtraDevices({ hwid, inactive, onUpdated }: Props) {
                     variant="compact"
                   />
                 )}
+                {(['cispay', 'cispay_sbp', 'cispay_card', 'cispay_crypto'] as const).map((id) => {
+                  // Карта cisPay от 50 ₽ (см. CISPAY_CARD_MIN_RUB): дешевле кнопки нет.
+                  const cardTooCheap =
+                    id === 'cispay_card' && preview != null && preview.currency !== 'STARS' && preview.amount_rub < CISPAY_CARD_MIN_RUB
+                  if (!providerEnabled[id] || cardTooCheap) return null
+                  const labels = {
+                    cispay: methodLabel('cispay', t('checkout.cispayAll')),
+                    cispay_sbp: methodLabel('cispay_sbp', t('checkout.cispaySbp')),
+                    cispay_card: methodLabel('cispay_card', t('checkout.cispayCard')),
+                    cispay_crypto: methodLabel('cispay_crypto', t('checkout.cispayCrypto')),
+                  }
+                  return (
+                    <HwidProviderPayButton
+                      key={id}
+                      selected={provider === id}
+                      onClick={() => setProvider(id)}
+                      icon={id === 'cispay_crypto' ? <Bitcoin size={14} /> : <CreditCard size={14} />}
+                      label={labels[id]}
+                      hint={t('checkout.providerHintCispay')}
+                    />
+                  )
+                })}
                 {providerEnabled.telegram && (
                   <HwidProviderPayButton
                     selected={provider === 'telegram'}
                     onClick={() => setProvider('telegram')}
                     icon={<Star size={14} />}
-                    label={t('checkout.telegramStars')}
+                    label={methodLabel('telegram', t('checkout.telegramStars'))}
                     hint={t('checkout.providerHintTelegram')}
                   />
                 )}
@@ -396,7 +432,7 @@ export function SubscriptionExtraDevices({ hwid, inactive, onUpdated }: Props) {
                     selected={provider === 'heleket'}
                     onClick={() => setProvider('heleket')}
                     icon={<HeleketBrandIcon className="h-[14px] w-[14px]" />}
-                    label={t('checkout.otherCrypto')}
+                    label={methodLabel('heleket', t('checkout.otherCrypto'))}
                     hint={t('checkout.providerHintHeleket')}
                   />
                 )}
@@ -463,7 +499,13 @@ export function SubscriptionExtraDevices({ hwid, inactive, onUpdated }: Props) {
                   navigate(`/payment/status/${res.checkout_id}`)
                 } catch (err) {
                   if (err instanceof ApiError) {
-                    setPayError(err.status === 429 ? t('errors.tooManyRequests') : t('checkout.notAvailable'))
+                    setPayError(
+                      err.status === 429
+                        ? t('errors.tooManyRequests')
+                        : isMethodNotAvailableForAmount(err)
+                          ? t('checkout.methodNotAvailableForAmount')
+                          : t('checkout.notAvailable'),
+                    )
                   } else {
                     setPayError(t('errors.unknown'))
                   }

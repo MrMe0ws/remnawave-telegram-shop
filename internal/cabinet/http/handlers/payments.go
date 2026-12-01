@@ -11,6 +11,7 @@ import (
 	"remnawave-tg-shop-bot/internal/cabinet/http/middleware"
 	cabmetrics "remnawave-tg-shop-bot/internal/cabinet/metrics"
 	"remnawave-tg-shop-bot/internal/cabinet/payments"
+	"remnawave-tg-shop-bot/internal/payment"
 )
 
 // PaymentsHandler — HTTP-адаптер над payments.CheckoutService.
@@ -332,6 +333,9 @@ func writePaymentsErr(w http.ResponseWriter, err error, op string) {
 	case errors.Is(err, payments.ErrInvalidInput),
 		errors.Is(err, payments.ErrProviderDisabled):
 		http.Error(w, err.Error(), http.StatusBadRequest)
+	case errors.Is(err, payment.ErrMethodNotAvailableForAmount):
+		// Касса отказала по сумме: фронт ловит машинный код и показывает понятный текст.
+		http.Error(w, "method_not_available_for_amount", http.StatusUnprocessableEntity)
 	case errors.Is(err, payments.ErrCheckoutNotFound):
 		http.Error(w, "not found", http.StatusNotFound)
 	case errors.Is(err, payments.ErrForbidden):

@@ -104,6 +104,8 @@ func TestParseCheckoutDefaultMethod(t *testing.T) {
 		"platega_cards": "platega_acquiring",
 		"telegram":      "telegram",
 		"heleket":       "heleket",
+		"cispay_sbp":    "cispay_sbp",
+		"cispay_crypto": "cispay_crypto",
 	}
 	for in, want := range ok {
 		got, err := ParseCheckoutDefaultMethod(in)
@@ -115,7 +117,7 @@ func TestParseCheckoutDefaultMethod(t *testing.T) {
 			t.Errorf("%q: got %q, want %q", in, got, want)
 		}
 	}
-	for _, in := range []string{"yookassa", "yookassa:card", "tribute", "platega_unknown"} {
+	for _, in := range []string{"yookassa", "yookassa:card", "tribute", "platega_unknown", "cispay_unknown"} {
 		if _, err := ParseCheckoutDefaultMethod(in); err == nil {
 			t.Errorf("%q accepted", in)
 		}
@@ -139,5 +141,44 @@ func TestParsePlategaPaymentMethods(t *testing.T) {
 		if _, err := ParsePlategaPaymentMethods(in); err == nil {
 			t.Errorf("%q accepted", in)
 		}
+	}
+}
+
+func TestParseCispayPaymentMethods(t *testing.T) {
+	ok := map[string][]string{
+		"":                   {"all"},
+		" , ":                {"all"},
+		"sbp":                {"sbp"},
+		" ALL , sbp ,crypto": {"all", "sbp", "crypto"},
+		"card,sbp":           {"card", "sbp"},
+	}
+	for in, want := range ok {
+		got, err := ParseCispayPaymentMethods(in)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: got %v, %v; want %v", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"sbp,sbp", "cards", "acquiring", "worldwide"} {
+		if _, err := ParseCispayPaymentMethods(in); err == nil {
+			t.Errorf("%q accepted", in)
+		}
+	}
+}
+
+func TestParseMoynalogReceiptForCispay(t *testing.T) {
+	saved := conf
+	t.Cleanup(func() { conf = saved })
+
+	// Переменная не задана: cisPay по умолчанию не включается.
+	parseMoynalogReceiptFor("", false)
+	if conf.moynalogReceiptCispay || !conf.moynalogReceiptPlatega || !conf.moynalogReceiptYookasa {
+		t.Errorf("default: cispay=%v platega=%v yookasa=%v", conf.moynalogReceiptCispay, conf.moynalogReceiptPlatega, conf.moynalogReceiptYookasa)
+	}
+	parseMoynalogReceiptFor("yookassa, CISPAY", true)
+	if !conf.moynalogReceiptCispay || !conf.moynalogReceiptYookasa || conf.moynalogReceiptPlatega {
+		t.Errorf("explicit: cispay=%v platega=%v yookasa=%v", conf.moynalogReceiptCispay, conf.moynalogReceiptPlatega, conf.moynalogReceiptYookasa)
+	}
+	if got := moynalogReceiptForCurrent(); got != "yookassa,cispay" {
+		t.Errorf("current = %q", got)
 	}
 }

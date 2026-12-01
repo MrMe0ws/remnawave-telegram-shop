@@ -570,6 +570,7 @@
       "kindExtraHwidSlots": "Extra devices (+{{n}})",
       "kindSubscriptionWithHwid": "Subscription + extra devices ({{months}} mo., +{{n}})",
       "methodPlatega": "Platega",
+      "methodCispay": "cisPay",
       "kindExtraTraffic": "Traffic top-up"
     },
     "support": {
@@ -1141,6 +1142,11 @@
       "providerHintHeleket": "Heleket",
       "providerHintTelegram": "Telegram Stars",
       "providerHintPlatega": "Platega",
+      "providerHintCispay": "cisPay",
+      "cispaySbp": "SBP",
+      "cispayCard": "Card",
+      "cispayCrypto": "Crypto",
+      "methodNotAvailableForAmount": "This payment method is not available for this amount. Please choose another one",
       "plategaSbp": "SBP",
       "plategaAcquiring": "Mir card",
       "plategaWorldwide": "Foreign cards",
@@ -1177,6 +1183,7 @@
       "switchDaysBonus": "+{{days}} d",
       "previewError": "Could not recalculate the amount. Showing catalog price — you will be charged the actual total at checkout.",
       "plategaAll": "Cards, SBP & crypto",
+      "cispayAll": "Cards, SBP & crypto",
       "devicesTitle_one": "{{count}} device",
       "devicesTitle_other": "{{count}} devices",
       "trafficLimited": "{{gb}} GB of traffic",
@@ -2090,6 +2097,10 @@
           "pltAcq": "Platega acquiring",
           "pltWw": "Platega worldwide",
           "pltCrypto": "Platega crypto",
+          "cispay": "cisPay",
+          "cspSbp": "cisPay SBP",
+          "cspCard": "cisPay card",
+          "cspCrypto": "cisPay crypto",
           "heleket": "Heleket"
         },
         "monthsShort": "{{count}} mo.",
@@ -3813,6 +3824,7 @@
           "payments": {
             "providers": "Payment methods",
             "platega": "Platega buttons",
+            "cispay": "cisPay buttons",
             "yookassa": "YooKassa buttons",
             "checkout": "Preselected in the cabinet"
           },
@@ -4026,6 +4038,16 @@
           "allHint": "The payer picks the method on the YooKassa page",
           "connectWarning": "Each method has to be enabled in your YooKassa account, or the payment won't be created.",
           "noAllWarning": "No form with all methods: methods missing from the list aren't available via YooKassa."
+        },
+        "methodLabels": {
+          "edit": "Rename button",
+          "save": "Save name",
+          "cancel": "Cancel",
+          "inputLabel": "Button name in the cabinet",
+          "default": "Default: {{name}}",
+          "resetButton": "Reset",
+          "saved": "Button name saved",
+          "reset": "Button name reset"
         },
         "checkoutDefault": {
           "intro": "Returning buyers see the method they paid with last time. This one is preselected for first-time buyers: it's shown large with a “Recommended” badge, the rest as tiles below.",
@@ -4245,7 +4267,7 @@
           },
           "MOYNALOG_RECEIPT_FOR": {
             "label": "Payment methods to report",
-            "hint": "yookassa, platega, crypto comma-separated. Empty — no receipts are sent"
+            "hint": "yookassa, platega, cispay, crypto comma-separated. Empty — no receipts are sent"
           },
           "MOYNALOG_RETRY_MAX_AGE_HOURS": {
             "label": "Retry window, hours",
@@ -4747,6 +4769,14 @@
             "label": "Platega buttons",
             "hint": ""
           },
+          "CISPAY_ENABLED": {
+            "label": "cisPay",
+            "hint": "Credentials are set in .env"
+          },
+          "CISPAY_PAYMENT_METHODS": {
+            "label": "cisPay buttons",
+            "hint": ""
+          },
           "TRAFFIC_SPLIT_ENABLED": {
             "label": "Split traffic (bypass) and top-up",
             "hint": "Off — the worker does not run and the bypass limit is not applied. Turn on once a tariff has bypass nodes set."
@@ -4796,6 +4826,14 @@
           "worldwide": "Visa / international cards",
           "crypto": "Crypto",
           "connectWarning": "Every method except the general form must be enabled in your Platega account, otherwise the payment will not be created."
+        },
+        "cispayMethods": {
+          "all": "cisPay general form",
+          "allHint": "The payer picks the method on the cisPay page",
+          "sbp": "SBP",
+          "card": "Card (from 50 RUB)",
+          "crypto": "Crypto",
+          "connectWarning": "Every method except the general form must be enabled in your cisPay account, otherwise the payment will not be created."
         }
       },
       "sync": {

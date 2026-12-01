@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils'
 import { Spinner } from '@/components/ui/spinner'
+import { AdminMethodNameEditor } from './AdminMethodNameEditor'
 
 interface AdminToggleSwitchProps {
   checked: boolean
@@ -65,9 +66,32 @@ interface AdminToggleRowProps {
   disabled?: boolean
   busy?: boolean
   badge?: string
+  /** Id кнопки оплаты в кабинете: рядом с переключателем появляется карандаш переименования. */
+  renameId?: string
 }
 
-export function AdminToggleRow({ label, hint, checked, onChange, disabled, busy, badge }: AdminToggleRowProps) {
+export function AdminToggleRow({ label, hint, checked, onChange, disabled, busy, badge, renameId }: AdminToggleRowProps) {
+  if (renameId) {
+    return (
+      <div className="flex items-center gap-3 border-b border-border/50 py-3 last:border-0">
+        <AdminMethodNameEditor
+          id={renameId}
+          label={label}
+          hint={hint}
+          disabled={disabled}
+          labelClassName="text-foreground"
+          badge={
+            badge ? (
+              <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                {badge}
+              </span>
+            ) : undefined
+          }
+        />
+        <AdminToggleSwitch checked={checked} onChange={onChange} disabled={disabled} busy={busy} aria-label={label} />
+      </div>
+    )
+  }
   return (
     <div className="flex items-start justify-between gap-4 border-b border-border/50 py-3 last:border-0">
       <div className="min-w-0 flex-1">

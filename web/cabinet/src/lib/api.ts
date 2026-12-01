@@ -204,6 +204,14 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Касса отказала по сумме (422 method_not_available_for_amount, см. writePaymentsErr):
+ * не «способ недоступен», а «этим способом нельзя оплатить такую сумму».
+ */
+export function isMethodNotAvailableForAmount(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 422 && err.body.includes('method_not_available_for_amount')
+}
+
 /** Ответ login / refresh / смена пароля (совпадает с бэкендом loginResp). */
 export interface AuthTokenResponse {
   access_token: string
@@ -332,14 +340,22 @@ export interface AuthBootstrapResponse {
     platega_cards?: boolean
     platega_worldwide?: boolean
     platega_crypto?: boolean
+    cispay?: boolean
+    cispay_sbp?: boolean
+    cispay_card?: boolean
+    cispay_crypto?: boolean
     heleket?: boolean
   }
   /** Кнопки ЮKassa по способам (YOOKASA_PAYMENT_METHODS); ["all"] — одна кнопка с формой ЮKassa со всеми способами. */
   yookassa_methods?: string[]
   /** Кнопки Platega по способам (PLATEGA_PAYMENT_METHODS), порядок как в настройке; ["all"] — общая форма. */
   platega_methods?: string[]
+  /** Кнопки cisPay по способам (CISPAY_PAYMENT_METHODS), порядок как в настройке; ["all"] — общая форма. */
+  cispay_methods?: string[]
   /** Способ, выбранный заранее для тех, кто ещё не платил (CABINET_CHECKOUT_DEFAULT_METHOD): «yookassa:sbp», «platega_sbp»…; пусто — не выбран. */
   checkout_default_method?: string
+  /** Свои названия кнопок способов оплаты (CABINET_PAYMENT_METHOD_LABELS): {id кнопки: название}; применяются только в русском интерфейсе. */
+  payment_method_labels?: Record<string, string>
 }
 
 /** Строка списка серверов на странице статуса (админка). */

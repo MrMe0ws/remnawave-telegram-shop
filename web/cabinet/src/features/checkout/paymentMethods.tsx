@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { CreditCard, Star } from 'lucide-react'
 
 import {
@@ -51,6 +52,38 @@ export function plategaCheckoutId(id: PlategaMethodId): CheckoutMethodId {
   return id === 'all' ? 'platega' : `platega_${id}`
 }
 
+/** Способы cisPay — синхрон с config.CispayPaymentMethodIDs; «all» — общая форма cisPay. */
+export const CISPAY_METHOD_IDS = ['all', 'sbp', 'card', 'crypto'] as const
+export type CispayMethodId = (typeof CISPAY_METHOD_IDS)[number]
+
+export function isCispayMethodId(v: string): v is CispayMethodId {
+  return (CISPAY_METHOD_IDS as readonly string[]).includes(v)
+}
+
+/** Кнопки cisPay из bootstrap; без поля (старый бэкенд) — одна общая форма. */
+export function cispayMethodsFrom(raw: string[] | undefined): CispayMethodId[] {
+  const list = (raw ?? []).filter(isCispayMethodId)
+  return list.length > 0 ? list : ['all']
+}
+
+/**
+ * Минимальная сумма для карты cisPay, ₽. Синхрон с cispay.MinCardAmountRub
+ * (internal/cispay/provider.go): дешевле кнопка «Карта» не показывается, а сервер
+ * такой счёт всё равно отклонит.
+ */
+export const CISPAY_CARD_MIN_RUB = 50
+
+/** Можно ли оплатить такую сумму (₽) этим способом; сумма неизвестна — можно. */
+export function isMethodAvailableForAmount(id: CheckoutMethodId, amountRub: number | null | undefined): boolean {
+  if (id === 'cispay_card' && amountRub != null) return amountRub >= CISPAY_CARD_MIN_RUB
+  return true
+}
+
+/** id кнопки кабинета для способа cisPay: «cispay» или «cispay_sbp»… */
+export function cispayCheckoutId(id: CispayMethodId): CheckoutMethodId {
+  return id === 'all' ? 'cispay' : `cispay_${id}`
+}
+
 const YOOKASSA_PREFIX = 'yookassa:'
 
 export function isYookassaMethodId(v: string): v is YookassaMethodId {
@@ -79,6 +112,7 @@ export function availableCheckoutMethods(
   providerEnabled: Record<Provider, boolean>,
   yookassaMethods: YookassaMethodId[],
   plategaMethods: PlategaMethodId[] = ['all'],
+  cispayMethods: CispayMethodId[] = ['all'],
 ): CheckoutMethodId[] {
   const out: CheckoutMethodId[] = []
   for (const p of PROVIDER_ORDER) {
@@ -89,6 +123,13 @@ export function availableCheckoutMethods(
       if (p !== 'platega') continue
       for (const m of plategaMethods) {
         const id = plategaCheckoutId(m)
+        if (providerEnabled[id as Provider]) out.push(id)
+      }
+    } else if (p.startsWith('cispay')) {
+      // Кнопки cisPay — тоже одним куском, в порядке настройки.
+      if (p !== 'cispay') continue
+      for (const m of cispayMethods) {
+        const id = cispayCheckoutId(m)
         if (providerEnabled[id as Provider]) out.push(id)
       }
     } else if (providerEnabled[p]) {
@@ -151,6 +192,50 @@ const plategaAllIcon = (
   </MethodMosaicIcon>
 )
 
+/** Общая форма cisPay — те же прямые способы: СБП, карты, крипта. */
+const cispayAllIcon = plategaAllIcon
+
+/** Id кнопки, под которым её название хранится в payment_method_labels. */
+function labelKey(id: CheckoutMethodId): CheckoutMethodId {
+  // Прежняя кнопка Platega «Карты» — теперь «acquiring» (так же на бэкенде).
+  return id === 'platega_cards' ? 'platega_acquiring' : id
+}
+
+/**
+ * Название кнопки способа оплаты: своё из админки (CABINET_PAYMENT_METHOD_LABELS),
+ * если интерфейс русский и для кнопки оно задано, иначе название по умолчанию.
+ * Единая точка для всех мест, где покупателю показывают способ оплаты; вызывать
+ * из React-кода через usePaymentMethodLabel(). Результат выводить как текст.
+ */
+export function resolvePaymentMethodLabel(
+  id: CheckoutMethodId,
+  fallback: string,
+  language: string | undefined,
+  labels: Record<string, string> | undefined,
+): string {
+  if (!language?.toLowerCase().startsWith('ru')) return fallback
+  const custom = labels?.[labelKey(id)]?.trim()
+  return custom || fallback
+}
+
+/** (id, название по умолчанию) → название для покупателя; см. resolvePaymentMethodLabel. */
+export function usePaymentMethodLabel(): (id: CheckoutMethodId, fallback: string) => string {
+  const { i18n } = useTranslation()
+  const { data: bootstrap } = useAuthBootstrap()
+  const labels = bootstrap?.payment_method_labels
+  return (id, fallback) => resolvePaymentMethodLabel(id, fallback, i18n.language, labels)
+}
+
+/** checkoutMethodMeta с учётом своих названий из админки. */
+export function useCheckoutMethodMeta(): (id: CheckoutMethodId) => CheckoutMethodMeta {
+  const { t } = useTranslation()
+  const label = usePaymentMethodLabel()
+  return (id) => {
+    const meta = checkoutMethodMeta(id, t)
+    return { ...meta, label: label(id, meta.label) }
+  }
+}
+
 export function checkoutMethodMeta(id: CheckoutMethodId, t: (k: string) => string): CheckoutMethodMeta {
   if (id.startsWith(YOOKASSA_PREFIX)) {
     const m = id.slice(YOOKASSA_PREFIX.length)
@@ -189,6 +274,14 @@ export function checkoutMethodMeta(id: CheckoutMethodId, t: (k: string) => strin
       return { label: t('checkout.plategaWorldwide'), provider: t('checkout.providerHintPlatega'), icon: <VisaMastercardBrandIcon className={BRAND_FILL} /> }
     case 'platega_crypto':
       return { label: t('checkout.plategaCrypto'), provider: t('checkout.providerHintPlatega'), icon: <BitcoinBrandIcon className={BRAND_FILL} /> }
+    case 'cispay':
+      return { label: t('checkout.cispayAll'), provider: t('checkout.providerHintCispay'), icon: cispayAllIcon }
+    case 'cispay_sbp':
+      return { label: t('checkout.cispaySbp'), provider: t('checkout.providerHintCispay'), icon: <SbpBrandIcon className="h-[18px] w-[18px]" /> }
+    case 'cispay_card':
+      return { label: t('checkout.cispayCard'), provider: t('checkout.providerHintCispay'), icon: <CreditCard size={18} className="text-primary" /> }
+    case 'cispay_crypto':
+      return { label: t('checkout.cispayCrypto'), provider: t('checkout.providerHintCispay'), icon: <BitcoinBrandIcon className={BRAND_FILL} /> }
     default:
       return { label: id, provider: '', icon: <CreditCard size={18} className="text-primary" /> }
   }
@@ -209,11 +302,17 @@ export function useCheckoutMethod() {
   const { data: bootstrap } = useAuthBootstrap()
   const yookassaMethods = yookassaMethodsFrom(bootstrap?.yookassa_methods)
   const plategaMethods = plategaMethodsFrom(bootstrap?.platega_methods)
+  const cispayMethods = cispayMethodsFrom(bootstrap?.cispay_methods)
+  // Итоговая сумма в ₽, когда страница её знает (не Stars): по ней скрываются способы с минимумом.
+  const [amountRub, setAmountRub] = useState<number | null>(null)
   const methods = useMemo(
-    () => availableCheckoutMethods(providerEnabled, yookassaMethods, plategaMethods),
+    () =>
+      availableCheckoutMethods(providerEnabled, yookassaMethods, plategaMethods, cispayMethods).filter((id) =>
+        isMethodAvailableForAmount(id, amountRub),
+      ),
     // providerEnabled — новый объект на каждый рендер; сравниваем по значениям.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(providerEnabled), yookassaMethods.join(','), plategaMethods.join(',')],
+    [JSON.stringify(providerEnabled), yookassaMethods.join(','), plategaMethods.join(','), cispayMethods.join(','), amountRub],
   )
 
   const lastQuery = useQuery({
@@ -240,6 +339,8 @@ export function useCheckoutMethod() {
     methods,
     method,
     setMethod: setPicked,
+    /** Сообщить сумму счёта в ₽ (null — не знаем или Stars). */
+    setAmountRub,
     provider: method ? checkoutMethodProvider(method) : null,
     yookassaMethod: method ? checkoutMethodYookassa(method) : undefined,
     initial,

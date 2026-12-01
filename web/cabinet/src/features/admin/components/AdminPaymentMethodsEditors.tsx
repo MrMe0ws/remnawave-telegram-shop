@@ -5,20 +5,26 @@ import { GripVertical, TriangleAlert } from 'lucide-react'
 import { useAuthBootstrap } from '@/hooks/useAuthBootstrap'
 import { cn } from '@/lib/utils'
 import {
+  CISPAY_METHOD_IDS,
   PLATEGA_METHOD_IDS,
   YOOKASSA_METHOD_IDS,
   availableCheckoutMethods,
   checkoutMethodMeta,
+  cispayCheckoutId,
+  cispayMethodsFrom,
+  isCispayMethodId,
   isPlategaMethodId,
   isYookassaMethodId,
   plategaCheckoutId,
   plategaMethodsFrom,
   yookassaMethodsFrom,
+  type CispayMethodId,
   type PlategaMethodId,
   type YookassaMethodId,
 } from '@/features/checkout/paymentMethods'
 import { useProviderEnabled } from '@/features/checkout/checkoutShared'
 import { useSortableList } from '../hooks/useSortableList'
+import { AdminMethodNameEditor } from './AdminMethodNameEditor'
 import { AdminSelect } from './AdminSelect'
 import { AdminToggleSwitch } from './AdminToggleSwitch'
 
@@ -42,6 +48,16 @@ export function parsePlategaMethodsSetting(value: string): PlategaMethodId[] {
   return out.length > 0 ? out : ['all']
 }
 
+/** «sbp,crypto» → список; пусто — только общая форма cisPay. */
+export function parseCispayMethodsSetting(value: string): CispayMethodId[] {
+  const out: CispayMethodId[] = []
+  for (const raw of value.split(',')) {
+    const id = raw.trim().toLowerCase()
+    if (isCispayMethodId(id) && !out.includes(id)) out.push(id)
+  }
+  return out.length > 0 ? out : ['all']
+}
+
 /** Одно «all» хранится пустой строкой. */
 function serializeMethods(list: string[]): string {
   if (list.length === 0 || (list.length === 1 && list[0] === 'all')) return ''
@@ -50,6 +66,8 @@ function serializeMethods(list: string[]): string {
 
 interface MethodItem {
   id: string
+  /** Id кнопки кабинета («yookassa:sbp», «platega_sbp»…): под ним хранится своё название. */
+  checkoutId: string
   label: string
   /** Серая строка под названием: код способа или пояснение. */
   hint: string
@@ -114,10 +132,7 @@ function AdminMethodList({
         <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted dark:bg-white/[0.07] outline outline-1 -outline-offset-1 outline-black/[0.08] dark:outline-0">
           {item.icon}
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium leading-snug">{item.label}</p>
-          <p className="text-xs text-muted-foreground">{item.hint}</p>
-        </div>
+        <AdminMethodNameEditor id={item.checkoutId} label={item.label} hint={item.hint} disabled={disabled} />
         <AdminToggleSwitch
           checked={on}
           disabled={disabled || lastOn}
@@ -164,6 +179,7 @@ export function AdminYookassaMethodsEditor({
   const checked = useMemo(() => parseYookassaMethodsSetting(value), [value])
   const items: MethodItem[] = YOOKASSA_METHOD_IDS.map((id) => ({
     id,
+    checkoutId: `yookassa:${id}`,
     label: id === 'all' ? t('admin.settings.yookassaMethods.all') : t(`checkout.yookassaMethod.${id}`),
     hint: id === 'all' ? t('admin.settings.yookassaMethods.allHint') : id,
     icon: checkoutMethodMeta(`yookassa:${id}`, t).icon,
@@ -200,6 +216,7 @@ export function AdminPlategaMethodsEditor({
   const checked = useMemo(() => parsePlategaMethodsSetting(value), [value])
   const items: MethodItem[] = PLATEGA_METHOD_IDS.map((id) => ({
     id,
+    checkoutId: plategaCheckoutId(id),
     label: t(`admin.settings.plategaMethods.${id}`),
     hint: id === 'all' ? t('admin.settings.plategaMethods.allHint') : id,
     icon: checkoutMethodMeta(plategaCheckoutId(id), t).icon,
@@ -217,15 +234,48 @@ export function AdminPlategaMethodsEditor({
   )
 }
 
+/** CISPAY_PAYMENT_METHODS: какие кнопки cisPay показывать и в каком порядке. */
+export function AdminCispayMethodsEditor({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string
+  disabled?: boolean
+  onChange: (next: string) => void
+}) {
+  const { t } = useTranslation()
+  const checked = useMemo(() => parseCispayMethodsSetting(value), [value])
+  const items: MethodItem[] = CISPAY_METHOD_IDS.map((id) => ({
+    id,
+    checkoutId: cispayCheckoutId(id),
+    label: t(`admin.settings.cispayMethods.${id}`),
+    hint: id === 'all' ? t('admin.settings.cispayMethods.allHint') : id,
+    icon: checkoutMethodMeta(cispayCheckoutId(id), t).icon,
+  }))
+  const hasSpecific = checked.some((id) => id !== 'all')
+
+  return (
+    <AdminMethodList
+      items={items}
+      enabledIds={checked}
+      disabled={disabled}
+      warning={hasSpecific ? t('admin.settings.cispayMethods.connectWarning') : null}
+      onChange={(next) => onChange(serializeMethods(next))}
+    />
+  )
+}
+
 /**
  * CABINET_CHECKOUT_DEFAULT_METHOD: способ, выбранный заранее для тех, кто
  * ещё не платил. Список — включённые сейчас способы, с кнопками ЮKassa и
- * Platega из черновиков соседних настроек.
+ * Platega и cisPay из черновиков соседних настроек.
  */
 export function AdminCheckoutDefaultMethodEditor({
   value,
   yookassaMethodsValue,
   plategaMethodsValue,
+  cispayMethodsValue,
   disabled,
   onChange,
 }: {
@@ -234,6 +284,8 @@ export function AdminCheckoutDefaultMethodEditor({
   yookassaMethodsValue: string
   /** Черновик PLATEGA_PAYMENT_METHODS. */
   plategaMethodsValue: string
+  /** Черновик CISPAY_PAYMENT_METHODS. */
+  cispayMethodsValue: string
   disabled?: boolean
   onChange: (next: string) => void
 }) {
@@ -244,10 +296,14 @@ export function AdminCheckoutDefaultMethodEditor({
   const plategaMethods = plategaMethodsFrom(parsePlategaMethodsSetting(plategaMethodsValue))
   // Платёжная система целиком выключена — её кнопок в списке нет, даже если способ отмечен.
   const anyPlatega = PLATEGA_METHOD_IDS.some((id) => providerEnabled[plategaCheckoutId(id) as keyof typeof providerEnabled])
-  const enabledForList = anyPlatega
-    ? { ...providerEnabled, ...Object.fromEntries(PLATEGA_METHOD_IDS.map((id) => [plategaCheckoutId(id), true])) }
-    : providerEnabled
-  const methods = availableCheckoutMethods(enabledForList, yookassaMethods, plategaMethods)
+  const cispayMethods = cispayMethodsFrom(parseCispayMethodsSetting(cispayMethodsValue))
+  const anyCispay = CISPAY_METHOD_IDS.some((id) => providerEnabled[cispayCheckoutId(id) as keyof typeof providerEnabled])
+  const enabledForList = {
+    ...providerEnabled,
+    ...(anyPlatega ? Object.fromEntries(PLATEGA_METHOD_IDS.map((id) => [plategaCheckoutId(id), true])) : {}),
+    ...(anyCispay ? Object.fromEntries(CISPAY_METHOD_IDS.map((id) => [cispayCheckoutId(id), true])) : {}),
+  }
+  const methods = availableCheckoutMethods(enabledForList, yookassaMethods, plategaMethods, cispayMethods)
 
   const options = methods.map((id) => {
     const meta = checkoutMethodMeta(id, t)

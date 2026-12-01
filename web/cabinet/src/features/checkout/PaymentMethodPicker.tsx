@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { hapticSelection } from '@/lib/haptic'
 import { cn } from '@/lib/utils'
 import {
-  checkoutMethodMeta,
+  useCheckoutMethodMeta,
   type CheckoutMethodId,
   type InitialMethodSource,
 } from '@/features/checkout/paymentMethods'
@@ -130,6 +130,7 @@ export function PaymentMethodRow({
   onSelect: (id: CheckoutMethodId) => void
 }) {
   const { t } = useTranslation()
+  const metaOf = useCheckoutMethodMeta()
   const [open, setOpen] = useState(false)
 
   let body
@@ -138,7 +139,7 @@ export function PaymentMethodRow({
   } else if (methods.length === 0) {
     body = <p className="text-sm text-muted-foreground">{t('checkout.notAvailable')}</p>
   } else if (method) {
-    const meta = checkoutMethodMeta(method, t)
+    const meta = metaOf(method)
     const recommended = initialSource === 'default' && method === initialId
     const canChange = methods.length > 1
     body = (
@@ -248,13 +249,14 @@ function MethodList({
   raised?: boolean
 }) {
   const { t } = useTranslation()
+  const metaOf = useCheckoutMethodMeta()
 
   return (
     <>
       {/* Телефон — строки на всю ширину. */}
       <div className="grid gap-2 sm:hidden" role="radiogroup" aria-label={t('checkout.chooseProvider')}>
         {methods.map((id) => {
-          const meta = checkoutMethodMeta(id, t)
+          const meta = metaOf(id)
           return (
             <ProviderMethodButton
               key={id}
@@ -297,13 +299,14 @@ function LastUsedPicker({
   onSelect: (id: CheckoutMethodId) => void
 }) {
   const { t } = useTranslation()
+  const metaOf = useCheckoutMethodMeta()
   const shown = method ?? lastId
 
   if (open || methods.length === 1) {
     return <MethodList methods={methods} method={method} onSelect={onSelect} />
   }
 
-  const meta = checkoutMethodMeta(shown, t)
+  const meta = metaOf(shown)
   return (
     <button
       type="button"
@@ -338,7 +341,8 @@ function RecommendedPicker({
   onSelect: (id: CheckoutMethodId) => void
 }) {
   const { t } = useTranslation()
-  const meta = checkoutMethodMeta(recommendedId, t)
+  const metaOf = useCheckoutMethodMeta()
+  const meta = metaOf(recommendedId)
   const others = methods.filter((id) => id !== recommendedId)
 
   return (
@@ -375,7 +379,8 @@ function MethodTile({
   raised?: boolean
 }) {
   const { t } = useTranslation()
-  const meta = checkoutMethodMeta(id, t)
+  const metaOf = useCheckoutMethodMeta()
+  const meta = metaOf(id)
   return (
     <button
       type="button"

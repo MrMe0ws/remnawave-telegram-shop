@@ -20,6 +20,10 @@ export type Provider =
   | 'platega_acquiring'
   | 'platega_worldwide'
   | 'platega_crypto'
+  | 'cispay'
+  | 'cispay_sbp'
+  | 'cispay_card'
+  | 'cispay_crypto'
   | 'heleket'
 
 export const PROVIDER_ORDER: Provider[] = [
@@ -29,6 +33,10 @@ export const PROVIDER_ORDER: Provider[] = [
   'platega_acquiring',
   'platega_worldwide',
   'platega_crypto',
+  'cispay',
+  'cispay_sbp',
+  'cispay_card',
+  'cispay_crypto',
   'cryptopay',
   'telegram',
   'heleket',
@@ -45,6 +53,10 @@ export function useProviderEnabled(): Record<Provider, boolean> {
     platega_acquiring: bootstrap?.payment_providers?.platega_acquiring ?? false,
     platega_worldwide: bootstrap?.payment_providers?.platega_worldwide ?? false,
     platega_crypto: bootstrap?.payment_providers?.platega_crypto ?? false,
+    cispay: bootstrap?.payment_providers?.cispay ?? false,
+    cispay_sbp: bootstrap?.payment_providers?.cispay_sbp ?? false,
+    cispay_card: bootstrap?.payment_providers?.cispay_card ?? false,
+    cispay_crypto: bootstrap?.payment_providers?.cispay_crypto ?? false,
     heleket: bootstrap?.payment_providers?.heleket ?? false,
   }
 }

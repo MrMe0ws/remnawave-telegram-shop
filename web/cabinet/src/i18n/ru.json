@@ -508,6 +508,11 @@
       "providerHintHeleket": "Heleket",
       "providerHintTelegram": "Telegram Stars",
       "providerHintPlatega": "Platega",
+      "providerHintCispay": "cisPay",
+      "cispaySbp": "СБП",
+      "cispayCard": "Карта",
+      "cispayCrypto": "Крипта",
+      "methodNotAvailableForAmount": "Этим способом нельзя оплатить такую сумму. Выберите другой способ оплаты",
       "plategaSbp": "СБП",
       "plategaAcquiring": "Карта МИР",
       "plategaWorldwide": "Зарубеж. карты",
@@ -545,6 +550,7 @@
       "switchDaysBonus": "+{{days}} дн.",
       "previewError": "Не удалось пересчитать сумму. Показана цена из каталога — при оплате спишется фактическая сумма.",
       "plategaAll": "Карты, СБП и крипта",
+      "cispayAll": "Карты, СБП и крипта",
       "devicesTitle_one": "{{count}} устройство",
       "devicesTitle_few": "{{count}} устройства",
       "devicesTitle_many": "{{count}} устройств",
@@ -826,6 +832,7 @@
       "kindExtraHwidSlots": "Доп. устройства (+{{n}})",
       "kindSubscriptionWithHwid": "Подписка + доп. устройства ({{months}} мес., +{{n}})",
       "methodPlatega": "Platega",
+      "methodCispay": "cisPay",
       "kindExtraTraffic": "Докупка трафика"
     },
     "support": {
@@ -2163,6 +2170,10 @@
           "pltAcq": "Platega эквайринг",
           "pltWw": "Platega worldwide",
           "pltCrypto": "Platega crypto",
+          "cispay": "cisPay",
+          "cspSbp": "cisPay СБП",
+          "cspCard": "cisPay карта",
+          "cspCrypto": "cisPay crypto",
           "heleket": "Heleket"
         },
         "monthsShort": "{{count}} мес.",
@@ -3971,6 +3982,7 @@
           "payments": {
             "providers": "Способы оплаты",
             "platega": "Platega: кнопки",
+            "cispay": "cisPay: кнопки",
             "yookassa": "ЮKassa: кнопки",
             "checkout": "Выбор заранее в кабинете"
           },
@@ -4184,6 +4196,16 @@
           "allHint": "Способ выбирает плательщик на странице ЮKassa",
           "connectWarning": "Каждый способ должен быть подключён в личном кабинете ЮKassa, иначе платёж не создастся.",
           "noAllWarning": "Формы со всеми способами нет: способы, которых нет в списке, через ЮKassa недоступны."
+        },
+        "methodLabels": {
+          "edit": "Переименовать кнопку",
+          "save": "Сохранить название",
+          "cancel": "Отмена",
+          "inputLabel": "Название кнопки в кабинете",
+          "default": "По умолчанию: {{name}}",
+          "resetButton": "Сбросить",
+          "saved": "Название кнопки сохранено",
+          "reset": "Название кнопки сброшено"
         },
         "checkoutDefault": {
           "intro": "Кто уже платил, видит на странице оплаты свой прошлый способ. Этот способ выбран заранее для тех, кто платит впервые: он показывается крупно с отметкой «Рекомендуем», остальные — плитками ниже.",
@@ -4403,7 +4425,7 @@
           },
           "MOYNALOG_RECEIPT_FOR": {
             "label": "Способы оплаты для чека",
-            "hint": "yookassa, platega, crypto через запятую. Пусто — чеки не отправляются"
+            "hint": "yookassa, platega, cispay, crypto через запятую. Пусто — чеки не отправляются"
           },
           "MOYNALOG_RETRY_MAX_AGE_HOURS": {
             "label": "Повторять чек, часов",
@@ -4905,6 +4927,14 @@
             "label": "Кнопки Platega",
             "hint": ""
           },
+          "CISPAY_ENABLED": {
+            "label": "cisPay",
+            "hint": "Реквизиты — в .env"
+          },
+          "CISPAY_PAYMENT_METHODS": {
+            "label": "Кнопки cisPay",
+            "hint": ""
+          },
           "TRAFFIC_SPLIT_ENABLED": {
             "label": "Раздельный трафик (обход) и докупка",
             "hint": "Выключено — воркер не работает, лимит обхода не применяется. Включайте, когда у тарифа заданы ноды обхода."
@@ -4954,6 +4984,14 @@
           "worldwide": "Visa / международные карты",
           "crypto": "Крипта",
           "connectWarning": "Каждый способ, кроме общей формы, должен быть включён в личном кабинете Platega, иначе платёж не создастся."
+        },
+        "cispayMethods": {
+          "all": "Общая форма cisPay",
+          "allHint": "Способ выбирает плательщик на странице cisPay",
+          "sbp": "СБП",
+          "card": "Карта (от 50 ₽)",
+          "crypto": "Крипта",
+          "connectWarning": "Каждый способ, кроме общей формы, должен быть подключён в личном кабинете cisPay, иначе платёж не создастся."
         }
       },
       "sync": {

@@ -32,6 +32,8 @@ type config struct {
 	heleketOrderPrefix                                                           string
 	heleketLifetime                                                              int
 	isHeleketEnabled                                                             bool
+	cispayShopID, cispayAPIKey, cispayWebhookURL, cispayOrderPrefix              string
+	isCispayEnabled, cispayAcceptSandbox                                         bool
 	moynalogURL, moynalogUsername, moynalogPassword                              string
 	moynalogProxyURL                                                             string
 	moynalogRetryCron                                                            string
@@ -58,6 +60,7 @@ type config struct {
 	isTelegramStarsEnabled                                                       bool
 	isMoynalogEnabled                                                            bool
 	moynalogReceiptYookasa, moynalogReceiptPlatega, moynalogReceiptCrypto        bool // MOYNALOG_RECEIPT_FOR
+	moynalogReceiptCispay                                                        bool // MOYNALOG_RECEIPT_FOR, токен cispay
 	adminTelegramId                                                              int64
 	adminTelegramIds                                                             []int64
 	forwardUserMessagesToAdmin                                                   bool
@@ -209,6 +212,36 @@ func GetPlategaWebHookURL() string {
 // IsPlategaEnabled — включена ли Platega (одна кнопка, способ выбирает плательщик).
 func IsPlategaEnabled() bool {
 	return conf.isPlategaEnabled
+}
+
+// CispayShopID — UUID магазина cisPay (заголовок X-Shop-ID).
+func CispayShopID() string {
+	return conf.cispayShopID
+}
+
+// CispayAPIKey — секретный ключ cisPay (cis_sec_...); им же проверяется подпись вебхука.
+func CispayAPIKey() string {
+	return conf.cispayAPIKey
+}
+
+// GetCispayWebHookURL — путь для mux (как у Platega); пусто = только поллинг cisPay.
+func GetCispayWebHookURL() string {
+	return conf.cispayWebhookURL
+}
+
+// CispayOrderPrefix — префикс order_id счетов cisPay: стенд и прод могут ходить в один магазин.
+func CispayOrderPrefix() string {
+	return conf.cispayOrderPrefix
+}
+
+// CispayAcceptSandbox — зачислять ли тестовые платежи cisPay из Песочницы (только env).
+func CispayAcceptSandbox() bool {
+	return conf.cispayAcceptSandbox
+}
+
+// IsCispayEnabled — включена ли cisPay.
+func IsCispayEnabled() bool {
+	return conf.isCispayEnabled
 }
 
 func HeleketMerchantID() string {
@@ -741,6 +774,11 @@ func PlategaHasCredentials() bool {
 	return credentialsSet(conf.plategaMerchantID, conf.plategaSecret)
 }
 
+// CispayHasCredentials — заданы ли реквизиты cisPay в .env.
+func CispayHasCredentials() bool {
+	return credentialsSet(conf.cispayShopID, conf.cispayAPIKey)
+}
+
 // HeleketHasCredentials — заданы ли реквизиты Heleket в .env.
 func HeleketHasCredentials() bool {
 	return credentialsSet(conf.heleketMerchantID, conf.heleketAPIKey)
@@ -847,6 +885,11 @@ func MoynalogReceiptForYookasa() bool {
 // MoynalogReceiptForPlatega — отправлять доход после оплаты любым методом Platega.
 func MoynalogReceiptForPlatega() bool {
 	return conf.moynalogReceiptPlatega
+}
+
+// MoynalogReceiptForCispay — отправлять доход после оплаты любым методом cisPay.
+func MoynalogReceiptForCispay() bool {
+	return conf.moynalogReceiptCispay
 }
 
 // MoynalogReceiptForCrypto — отправлять доход после оплаты CryptoPay (сумма в purchase в RUB).
@@ -973,11 +1016,13 @@ func envBoolDefault(key string, def bool) bool {
 // parseMoynalogReceiptFor задаёт, для каких способов оплаты вызывать API «Мой налог» после успешной оплаты.
 // hasKey=false: переменная MOYNALOG_RECEIPT_FOR не задана — как раньше: ЮKassa и Platega.
 // hasKey=true и пустая строка: явно отключить отправку доходов по всем методам.
-// Иначе: список через запятую (регистр не важен): yookassa, platega, crypto.
+// Иначе: список через запятую (регистр не важен): yookassa, platega, cispay, crypto.
+// cisPay по умолчанию (переменная не задана) не включается.
 func parseMoynalogReceiptFor(raw string, hasKey bool) {
 	conf.moynalogReceiptYookasa = false
 	conf.moynalogReceiptPlatega = false
 	conf.moynalogReceiptCrypto = false
+	conf.moynalogReceiptCispay = false
 	if !hasKey {
 		conf.moynalogReceiptYookasa = true
 		conf.moynalogReceiptPlatega = true
@@ -999,6 +1044,8 @@ func parseMoynalogReceiptFor(raw string, hasKey bool) {
 			conf.moynalogReceiptYookasa = true
 		case "platega", "plt":
 			conf.moynalogReceiptPlatega = true
+		case "cispay", "csp":
+			conf.moynalogReceiptCispay = true
 		case "crypto", "cryptopay", "cryptobot":
 			conf.moynalogReceiptCrypto = true
 		default:
@@ -1209,6 +1256,19 @@ func InitConfig() {
 				slog.Warn("legacy Platega method flag is ignored: Platega is now one button and the payer picks the method on its page", "var", legacy)
 			}
 		}
+	}
+
+	conf.cispayShopID = strings.TrimSpace(os.Getenv("CISPAY_SHOP_ID"))
+	conf.cispayAPIKey = strings.TrimSpace(os.Getenv("CISPAY_API_KEY"))
+	conf.cispayWebhookURL = strings.TrimSpace(os.Getenv("CISPAY_WEBHOOK_URL"))
+	conf.cispayOrderPrefix = strings.TrimSpace(envStringDefault("CISPAY_ORDER_PREFIX", "shop"))
+	conf.cispayAcceptSandbox = envBool("CISPAY_ACCEPT_SANDBOX")
+	if envBool("CISPAY_ENABLED") {
+		if !credentialsPresent(conf.cispayShopID, conf.cispayAPIKey) {
+			log.Panicf("CISPAY_ENABLED=true requires CISPAY_SHOP_ID and CISPAY_API_KEY")
+		}
+		warnIfPlaceholders("cispay", conf.cispayShopID, conf.cispayAPIKey)
+		conf.isCispayEnabled = true
 	}
 
 	conf.heleketMerchantID = strings.TrimSpace(os.Getenv("HELEKET_MERCHANT_ID"))

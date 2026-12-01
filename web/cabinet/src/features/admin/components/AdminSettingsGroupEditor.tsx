@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { AdminToggleRow } from './AdminToggleSwitch'
+import { PAYMENT_METHOD_LABELS_KEY } from './AdminMethodNameEditor'
 import { AdminSelect } from './AdminSelect'
 import { AdminDecorScheduleEditor } from './AdminDecorScheduleEditor'
 import { AdminDecorThemeField } from './AdminDecorThemeField'
@@ -14,6 +15,7 @@ import { AdminHomeQuickActionsEditor } from './AdminHomeQuickActionsEditor'
 import { AdminFortuneChancesEditor, FORTUNE_CHANCES_KEYS } from './AdminFortuneChancesEditor'
 import {
   AdminCheckoutDefaultMethodEditor,
+  AdminCispayMethodsEditor,
   AdminPlategaMethodsEditor,
   AdminYookassaMethodsEditor,
 } from './AdminPaymentMethodsEditors'
@@ -33,6 +35,19 @@ import { AdminReviewsSettings } from './AdminReviewsSettings'
 import { AdminTrialExternalSquadEditor, AdminTrialInternalSquadsEditor } from './AdminTrialSquadsEditors'
 import type { AdminSettingFieldDTO, AdminSettingGroupDTO } from '@/lib/types/admin'
 import { landingSettingPlaceholder } from '../utils/landingSettingPlaceholders'
+
+/**
+ * Настройки, которые редактируются не полем, а своим элементом, и в списке не
+ * показываются: названия кнопок оплаты правятся карандашами у способов.
+ */
+const HIDDEN_SETTING_KEYS = new Set([PAYMENT_METHOD_LABELS_KEY])
+
+/** Переключатели одиночных способов оплаты → id их кнопки в кабинете (для карандаша переименования). */
+const RENAMEABLE_TOGGLES: Record<string, string> = {
+  CRYPTO_PAY_ENABLED: 'cryptopay',
+  HELEKET_ENABLED: 'heleket',
+  TELEGRAM_STARS_ENABLED: 'telegram',
+}
 
 export function parseBool(v: string): boolean {
   return v.trim().toLowerCase() === 'true'
@@ -118,7 +133,7 @@ export function AdminSettingsGroupEditor({
   )
 
   const visibleFields = useMemo(
-    () => group.fields.filter(fieldMatchesSearch),
+    () => group.fields.filter((f) => !HIDDEN_SETTING_KEYS.has(f.key) && fieldMatchesSearch(f)),
     [group.fields, fieldMatchesSearch],
   )
 
@@ -227,6 +242,18 @@ export function AdminSettingsGroupEditor({
       )
     }
 
+    if (field.key === 'CISPAY_PAYMENT_METHODS') {
+      return (
+        <div key={field.key} className="border-b border-border/50 py-3 last:border-0">
+          <AdminCispayMethodsEditor
+            value={value}
+            disabled={saving}
+            onChange={(next) => onDraftChange(field.key, next)}
+          />
+        </div>
+      )
+    }
+
     if (field.key === 'CABINET_CHECKOUT_DEFAULT_METHOD') {
       return (
         <div key={field.key} className="border-b border-border/50 py-3 last:border-0">
@@ -237,6 +264,9 @@ export function AdminSettingsGroupEditor({
             }
             plategaMethodsValue={
               draft.PLATEGA_PAYMENT_METHODS ?? fieldByKey.get('PLATEGA_PAYMENT_METHODS')?.value ?? ''
+            }
+            cispayMethodsValue={
+              draft.CISPAY_PAYMENT_METHODS ?? fieldByKey.get('CISPAY_PAYMENT_METHODS')?.value ?? ''
             }
             disabled={saving}
             onChange={(next) => onDraftChange(field.key, next)}
@@ -281,6 +311,7 @@ export function AdminSettingsGroupEditor({
           checked={parseBool(value)}
           disabled={saving}
           busy={togglingKey === field.key}
+          renameId={RENAMEABLE_TOGGLES[field.key]}
           onChange={(checked) => onToggle(field.key, checked)}
         />
       )

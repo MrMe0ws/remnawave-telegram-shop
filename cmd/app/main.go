@@ -31,6 +31,7 @@ import (
 	"remnawave-tg-shop-bot/internal/nodecert"
 	"remnawave-tg-shop-bot/internal/notification"
 	"remnawave-tg-shop-bot/internal/payment"
+	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/platega"
 	"remnawave-tg-shop-bot/internal/promo"
 	"remnawave-tg-shop-bot/internal/receipt"
@@ -172,6 +173,7 @@ func main() {
 	remnawaveClient.SetHwidLimitPin(customerRepository.HwidLimitOverride)                                          // Закреплённые админом лимиты устройств
 	yookasaClient := yookasa.NewClient(config.YookasaUrl(), config.YookasaShopId(), config.YookasaSecretKey())     // YooKassa платежи
 	plategaClient := platega.NewClient(config.PlategaMerchantID(), config.PlategaSecret())
+	cispayClient := cispay.NewClient(config.CispayShopID(), config.CispayAPIKey())
 
 	// Heleket сам не помнит адрес колбэка — он уходит в каждом счёте, поэтому
 	// путь для mux и url_callback разбираем из одной переменной.
@@ -241,14 +243,15 @@ func main() {
 	trafficRepository := database.NewTrafficSplitRepository(pool)
 	trafficService := trafficquota.New(trafficRepository, customerRepository, tariffRepository, remnawaveClient, trafficquota.NewTelegramNotifier(b, tm))
 	paymentService.SetTrafficSplit(trafficRepository, trafficService)
+	paymentService.SetCispayClient(cispayClient)
 
 	// Один Reconciler на вебхук и на поллинг: решение «зачесть / отменить /
 	// позвать админа» принимается в одном месте.
 	heleketReconciler := heleket.NewReconciler(heleketClient, purchaseRepository, paymentService, paymentService, paymentService)
 
 	// Настройка cron-задачи для проверки статуса счетов (каждые 5 секунд)
-	// CryptoPay; YooKassa и Platega — поллинг только если не задан соответствующий WEBHOOK_URL.
-	cronScheduler := setupInvoiceChecker(purchaseRepository, cryptoPayClient, paymentService, yookasaClient, plategaClient, heleketReconciler)
+	// CryptoPay; YooKassa, Platega и cisPay — поллинг только если не задан соответствующий WEBHOOK_URL.
+	cronScheduler := setupInvoiceChecker(purchaseRepository, cryptoPayClient, paymentService, yookasaClient, plategaClient, cispayClient, heleketReconciler)
 	var schedulers []*cron.Cron
 	if cronScheduler != nil {
 		cronScheduler.Start()
@@ -949,6 +952,9 @@ func main() {
 	if config.IsPlategaEnabled() && strings.TrimSpace(config.GetPlategaWebHookURL()) != "" {
 		mux.Handle(config.GetPlategaWebHookURL(), platega.NewWebhookHandler(purchaseRepository, paymentService, plategaClient, config.PlategaMerchantID(), config.PlategaSecret()))
 	}
+	if config.IsCispayEnabled() && strings.TrimSpace(config.GetCispayWebHookURL()) != "" {
+		mux.Handle(config.GetCispayWebHookURL(), cispay.NewWebhookHandler(purchaseRepository, paymentService, cispayClient, config.CispayAPIKey(), config.CispayOrderPrefix(), config.CispayAcceptSandbox()))
+	}
 	// Монтируем по наличию реквизитов, а не по тумблеру: способ оплаты можно
 	// включить из админки без рестарта, и тогда счета создавались бы, а колбэк
 	// принимать было бы некому.
@@ -1392,6 +1398,7 @@ func setupInvoiceChecker(
 	paymentService *payment.PaymentService,
 	yookasaClient *yookasa.Client,
 	plategaClient *platega.Client,
+	cispayClient *cispay.Client,
 	heleketReconciler *heleket.Reconciler,
 ) *cron.Cron {
 	// Задачи регистрируем по наличию реквизитов, а включённость проверяем внутри
@@ -1400,10 +1407,11 @@ func setupInvoiceChecker(
 	// которые никто не проверяет, — оплата зависала бы навсегда.
 	yookPoll := config.YookasaHasCredentials() && strings.TrimSpace(config.GetYookasaWebHookURL()) == ""
 	plategaPoll := config.PlategaHasCredentials() && strings.TrimSpace(config.GetPlategaWebHookURL()) == ""
+	cispayPoll := config.CispayHasCredentials() && strings.TrimSpace(config.GetCispayWebHookURL()) == ""
 	// Heleket опрашиваем всегда, даже когда вебхук настроен: крипта необратима,
 	// и пропущенный колбэк означал бы, что человек заплатил и ничего не получил.
 	heleketPoll := config.HeleketHasCredentials() && heleketReconciler != nil
-	if !config.CryptoPayHasCredentials() && !yookPoll && !plategaPoll && !heleketPoll {
+	if !config.CryptoPayHasCredentials() && !yookPoll && !plategaPoll && !cispayPoll && !heleketPoll {
 		return nil
 	}
 	c := newCron(cron.WithSeconds()) // Включаем поддержку секунд в расписании
@@ -1442,6 +1450,18 @@ func setupInvoiceChecker(
 				return
 			}
 			checkPlategaInvoice(ctx, purchaseRepository, plategaClient, paymentService)
+		}))
+		if err != nil {
+			panic(err)
+		}
+	}
+
+	if cispayPoll && cispayClient != nil && cispayClient.IsConfigured() {
+		_, err := c.AddJob("*/5 * * * * *", invoicePollJob(func(ctx context.Context) {
+			if !config.IsCispayEnabled() {
+				return
+			}
+			checkCispayInvoice(ctx, purchaseRepository, cispayClient, paymentService)
 		}))
 		if err != nil {
 			panic(err)
@@ -1605,6 +1625,75 @@ func checkPlategaInvoice(
 				} else {
 					slog.Info("platega poll: processed", "purchaseId", purchase.ID)
 				}
+			default:
+			}
+		}
+	}
+}
+
+// checkCispayInvoice — поллинг pending-покупок cisPay (если не используется вебхук).
+func checkCispayInvoice(
+	ctx context.Context,
+	purchaseRepository *database.PurchaseRepository,
+	cispayClient *cispay.Client,
+	paymentService *payment.PaymentService,
+) {
+	if cispayClient == nil || !cispayClient.IsConfigured() {
+		return
+	}
+	for _, inv := range database.CispayInvoiceTypes() {
+		pendingPurchases, err := purchaseRepository.FindByInvoiceTypeAndStatus(
+			ctx,
+			inv,
+			database.PurchaseStatusPending,
+		)
+		if err != nil {
+			slog.Error("cispay poll: find pending", "invoice_type", inv, "error", err)
+			continue
+		}
+		if pendingPurchases == nil || len(*pendingPurchases) == 0 {
+			continue
+		}
+		for _, purchase := range *pendingPurchases {
+			if purchase.CispayID == nil || strings.TrimSpace(*purchase.CispayID) == "" {
+				continue
+			}
+			st, err := cispayClient.GetPaymentStatus(ctx, strings.TrimSpace(*purchase.CispayID))
+			if err != nil {
+				var apiErr *cispay.APIError
+				if errors.As(err, &apiErr) && apiErr.IsNotFound() {
+					slog.Warn("cispay payment not found, canceling purchase", "purchaseId", purchase.ID)
+					if cancelErr := paymentService.CancelCispayPayment(purchase.ID); cancelErr != nil {
+						slog.Error("Error canceling cispay purchase after not found", "purchaseId", purchase.ID, "error", cancelErr)
+					}
+					continue
+				}
+				slog.Error("cispay poll: get payment status", "purchaseId", purchase.ID, "error", err)
+				continue
+			}
+			switch st.Status {
+			// FAILED не конечный: покупатель может повторить оплату того же счёта
+			// на странице cisPay. Отменяем только по EXPIRED.
+			case cispay.StatusExpired:
+				if cancelErr := paymentService.CancelCispayPayment(purchase.ID); cancelErr != nil {
+					slog.Error("cispay poll: cancel", "purchaseId", purchase.ID, "error", cancelErr)
+				}
+			case cispay.StatusPaid:
+				if err := cispay.CheckPayment(st, &purchase, config.CispayOrderPrefix(), config.CispayAcceptSandbox()); err != nil {
+					if errors.Is(err, cispay.ErrSandboxIgnored) {
+						slog.Warn("cispay poll: sandbox payment ignored", "purchaseId", purchase.ID)
+					} else {
+						slog.Error("cispay poll: payment does not match purchase", "purchaseId", purchase.ID, "error", err)
+					}
+					continue
+				}
+				if err := paymentService.ProcessPurchaseById(ctx, purchase.ID); err != nil {
+					logProcessPurchaseError("cispay poll: process purchase", err, "purchaseId", purchase.ID)
+				} else {
+					slog.Info("cispay poll: processed", "purchaseId", purchase.ID)
+				}
+			case cispay.StatusRefunded:
+				slog.Warn("cispay poll: payment refunded before the purchase was finalized", "purchaseId", purchase.ID)
 			default:
 			}
 		}

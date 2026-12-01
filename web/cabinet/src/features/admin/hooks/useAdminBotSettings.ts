@@ -29,7 +29,10 @@ export function useAdminBotSettingsPatch() {
         'YOOKASA_PAYMENT_METHODS' in variables ||
         'PLATEGA_PAYMENT_METHODS' in variables ||
         'PLATEGA_ENABLED' in variables ||
-        'CABINET_CHECKOUT_DEFAULT_METHOD' in variables
+        'CISPAY_PAYMENT_METHODS' in variables ||
+        'CISPAY_ENABLED' in variables ||
+        'CABINET_CHECKOUT_DEFAULT_METHOD' in variables ||
+        'CABINET_PAYMENT_METHOD_LABELS' in variables
       ) {
         void queryClient.invalidateQueries({ queryKey: ['auth-bootstrap'] })
       }

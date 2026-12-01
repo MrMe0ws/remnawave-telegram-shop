@@ -120,11 +120,16 @@ export function PaymentMethodIcon({ invoiceType, className }: { invoiceType: str
       return <CreditCard className={cn(size, 'text-indigo-500')} aria-hidden />
     case 'platega':
       return <CreditCard className={cn(size, 'text-primary')} aria-hidden />
+    case 'cispay':
+    case 'csp_card':
+      return <CreditCard className={cn(size, 'text-primary')} aria-hidden />
     case 'plt_sbp':
+    case 'csp_sbp':
       return <Wallet className={cn(size, 'text-primary')} aria-hidden />
     case 'crypto':
       return <Bitcoin className={cn(size, 'text-orange-500')} aria-hidden />
     case 'plt_crypto':
+    case 'csp_crypto':
       return <Bitcoin className={cn(size, 'text-primary')} aria-hidden />
     case 'heleket':
       return <HeleketBrandIcon className={size} />
@@ -157,13 +162,18 @@ export function invoiceLabel(t: (k: string) => string, invoiceType: string): str
       return t('payments.methodTribute')
     case 'platega':
       return t('payments.methodPlatega')
+    case 'cispay':
+      return t('payments.methodCispay')
     case 'plt_sbp':
+    case 'csp_sbp':
       return t('payments.methodSbp')
     case 'plt_cards':
     case 'plt_acq':
     case 'plt_ww':
+    case 'csp_card':
       return t('payments.methodCard')
     case 'plt_crypto':
+    case 'csp_crypto':
       return t('payments.methodPlategaCrypto')
     case 'heleket':
       return t('payments.methodHeleket')

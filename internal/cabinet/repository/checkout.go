@@ -24,6 +24,10 @@ const (
 	CheckoutProviderPlategaWorldwide = "platega_worldwide"
 	CheckoutProviderPlategaCrypto    = "platega_crypto"
 	CheckoutProviderHeleket          = "heleket"
+	CheckoutProviderCispay           = "cispay"
+	CheckoutProviderCispaySBP        = "cispay_sbp"
+	CheckoutProviderCispayCard       = "cispay_card"
+	CheckoutProviderCispayCrypto     = "cispay_crypto"
 )
 
 // CheckoutStatus — enum cabinet_checkout.status.

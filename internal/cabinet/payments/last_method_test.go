@@ -19,6 +19,10 @@ func TestCheckoutMethodForInvoiceRoundTrip(t *testing.T) {
 		repository.CheckoutProviderPlategaWorldwide,
 		repository.CheckoutProviderPlategaCrypto,
 		repository.CheckoutProviderHeleket,
+		repository.CheckoutProviderCispay,
+		repository.CheckoutProviderCispaySBP,
+		repository.CheckoutProviderCispayCard,
+		repository.CheckoutProviderCispayCrypto,
 	}
 	for _, p := range providers {
 		it, err := mapProviderToInvoiceType(p)

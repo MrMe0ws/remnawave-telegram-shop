@@ -88,6 +88,7 @@ Squads — [squads.md](./squads.md): `SQUAD_UUIDS`, `EXTERNAL_SQUAD_UUID`, `TRIA
 | `YOOKASA_WEBHOOK_URL` | Путь для вебхука (без домена). Пусто — только поллинг. См. [payments.md](./payments.md) |
 | `YOOKASA_PAYMENT_METHODS` | Кнопки ЮKassa по способам, через запятую в порядке показа: `all` (форма со всеми способами), `sbp`, `bank_card`, `sberbank`, `tinkoff_bank`, `alfa_pay` (Alfa Pay), `yoo_money`. Для всех, кроме `all`, в ЮKassa уходит `payment_method_data`: покупатель сразу попадает на этот способ, но сменить его на форме не сможет. Каждый способ должен быть подключён в кабинете ЮKassa. Пусто — одна кнопка, форма со всеми способами (как раньше). Меняется в админке |
 | `CABINET_CHECKOUT_DEFAULT_METHOD` | Способ, выбранный заранее на странице оплаты кабинета для тех, кто ещё не платил: `yookassa:<способ>` или провайдер (`platega_sbp`, `telegram`, `heleket`…). Кто уже платил, видит свой прошлый способ. Пусто — ничего не выбрано. Меняется в админке |
+| `CABINET_PAYMENT_METHOD_LABELS` | Свои названия кнопок способов оплаты на странице оплаты кабинета: JSON `{"<id кнопки>": "<название>"}`, id как у `CABINET_CHECKOUT_DEFAULT_METHOD` (`yookassa:sbp`, `platega_sbp`, `cispay_card`, `telegram`, `cryptopay`, `heleket`…). Название 1…40 символов; показывается только в русском интерфейсе кабинета, Telegram-бот не затрагивается. Пусто — без переименований. Правится в админке карандашами у способов (Платежи), отдельным полем не показывается |
 | `YOOKASA_PROXY_URL` | Прокси **только** для запросов к API ЮKassa: `http://`, `https://` или `socks5://`, можно с `логин:пароль@`. Пусто — прямое соединение. Нужен, если сеть до `api.yookassa.ru` нестабильна или блокируется. См. [payments.md](./payments.md#прокси-для-юkassa) |
 
 ---
@@ -100,6 +101,19 @@ Squads — [squads.md](./squads.md): `SQUAD_UUIDS`, `EXTERNAL_SQUAD_UUID`, `TRIA
 | `PLATEGA_MERCHANT_ID` / `PLATEGA_SECRET` | Учётные данные |
 | `PLATEGA_WEBHOOK_URL` | Путь вебхука; пусто — поллинг |
 | `PLATEGA_PAYMENT_METHODS` | Кнопки Platega через запятую: `all` (общая форма), `sbp`, `acquiring`, `worldwide`, `crypto`. Пусто — одна общая форма |
+
+---
+
+## Оплата: cisPay
+
+| Переменная | Описание |
+|------------|----------|
+| `CISPAY_ENABLED` | Вкл; при `true` обязательны shop id + api key. Быстрый вкл/выкл без рестарта — тумблер в админке «Платежи» |
+| `CISPAY_SHOP_ID` / `CISPAY_API_KEY` | UUID магазина и секретный ключ `cis_sec_...`. Ключом же проверяется подпись вебхука. Только `.env` |
+| `CISPAY_WEBHOOK_URL` | Только путь для mux (например `/cispay-hook`); пусто — поллинг `GET /payments/status`. В кабинете cisPay указывается полный URL |
+| `CISPAY_PAYMENT_METHODS` | Кнопки cisPay через запятую: `all` (общая форма), `sbp`, `card`, `crypto`. Пусто — одна общая форма. Карта скрывается при сумме < 50 ₽ |
+| `CISPAY_ORDER_PREFIX` | Префикс `order_id` (`shop` → `shop-42`); у стенда и прода при общем магазине cisPay он разный |
+| `CISPAY_ACCEPT_SANDBOX` | `false` по умолчанию: тестовые платежи Песочницы (`is_sandbox`) не зачисляются. Только `.env` |
 
 ---
 
@@ -169,7 +183,7 @@ Squads — [squads.md](./squads.md): `SQUAD_UUIDS`, `EXTERNAL_SQUAD_UUID`, `TRIA
 | `MOYNALOG_URL` | API (по умолчанию `https://lknpd.nalog.ru/api/v1`) |
 | `MOYNALOG_USERNAME` / `MOYNALOG_PASSWORD` | Логин/пароль |
 | `MOYNALOG_PROXY_URL` | Прокси http/https/socks5. См. [moynalog-proxy.md](./moynalog-proxy.md) |
-| `MOYNALOG_RECEIPT_FOR` | Способы: `yookassa`, `platega`, `crypto`. Не задано = yookassa+platega. Пустая строка = никто |
+| `MOYNALOG_RECEIPT_FOR` | Способы: `yookassa`, `platega`, `cispay`, `crypto`. Не задано = yookassa+platega (cisPay не включается). Пустая строка = никто |
 | `MOYNALOG_RETRY_CRON` | Расписание повторной отправки чеков, которые не ушли (ФНС недоступна, протухла авторизация). По умолчанию `*/10 * * * *`. Только `.env` |
 | `MOYNALOG_RETRY_MAX_AGE_HOURS` | Сколько часов повторять чек, считая от времени **оплаты** (по умолчанию `720`). Потом чек снимается с повторов и приходит уведомление админу — доход вносится вручную |
 

@@ -82,7 +82,9 @@ type adminPaymentDetailDTO struct {
 	PlategaURL       *string `json:"platega_url,omitempty"`
 	HeleketID        *string `json:"heleket_id,omitempty"`
 	HeleketURL       *string `json:"heleket_url,omitempty"`
-	// ProviderTxnID — унифицированный внешний ID (yookasa/platega/heleket/crypto — что применимо).
+	CispayID         *string `json:"cispay_id,omitempty"`
+	CispayURL        *string `json:"cispay_url,omitempty"`
+	// ProviderTxnID — унифицированный внешний ID (yookasa/platega/cispay/heleket/crypto — что применимо).
 	ProviderTxnID *string `json:"provider_txn_id,omitempty"`
 	// IdempotencyKey/CheckoutProvider — заполнены, только если платёж создан через web-кабинет
 	// (см. cabinet_checkout); для платежей из Telegram-бота остаются пустыми.
@@ -207,6 +209,8 @@ func resolveProviderTxnID(r database.AdminPurchaseRow) *string {
 		return &s
 	case r.PlategaID != nil:
 		return r.PlategaID
+	case r.CispayID != nil:
+		return r.CispayID
 	case r.HeleketID != nil:
 		return r.HeleketID
 	case r.CryptoInvoiceID != nil:
@@ -230,6 +234,8 @@ func (h *AdminPaymentsHandler) mapRowToDetailDTO(ctx context.Context, row databa
 		PlategaURL:              row.PlategaURL,
 		HeleketID:               row.HeleketID,
 		HeleketURL:              row.HeleketURL,
+		CispayID:                row.CispayID,
+		CispayURL:               row.CispayURL,
 		ProviderTxnID:           resolveProviderTxnID(row),
 	}
 	if row.ExpireAt != nil {
@@ -382,6 +388,10 @@ var invoiceTypeCsvLabels = map[database.InvoiceType]string{
 	database.InvoiceTypePlategaWorldwide: "Platega worldwide",
 	database.InvoiceTypePlategaCrypto:    "Platega crypto",
 	database.InvoiceTypeHeleket:          "Heleket",
+	database.InvoiceTypeCispay:           "cisPay",
+	database.InvoiceTypeCispaySBP:        "cisPay СБП",
+	database.InvoiceTypeCispayCard:       "cisPay карта",
+	database.InvoiceTypeCispayCrypto:     "cisPay crypto",
 }
 
 func invoiceTypeCsvLabel(t string) string {

@@ -14,6 +14,7 @@ import (
 	"remnawave-tg-shop-bot/internal/database"
 	"remnawave-tg-shop-bot/internal/heleket"
 	"remnawave-tg-shop-bot/internal/loyalty"
+	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/platega"
 	"remnawave-tg-shop-bot/internal/promo"
 	"remnawave-tg-shop-bot/internal/receipt"
@@ -109,6 +110,7 @@ type PaymentService struct {
 	cryptoPayClient       *cryptopay.Client
 	yookasaClient         *yookasa.Client
 	plategaClient         *platega.Client
+	cispayClient          *cispay.Client
 	heleketClient         *heleket.Client
 	referralRepository    *database.ReferralRepository
 	referralLedger        *database.ReferralBonusLedgerRepository
@@ -164,6 +166,30 @@ func NewPaymentService(
 		promoService:          promoService,
 		loyaltyTierRepository: loyaltyTierRepository,
 	}
+}
+
+// ErrMethodNotAvailableForAmount — касса отказала по параметрам счёта (сумма
+// вне её лимитов и т.п.), а не потому что недоступна. Общий для всех касс:
+// боту и кабинету по нему показывается «этим способом нельзя оплатить такую
+// сумму» вместо «платёжная система недоступна».
+var ErrMethodNotAvailableForAmount = errors.New("payment method is not available for this amount")
+
+// mapCispayCreateError превращает отказ cisPay на создании платежа в
+// ErrMethodNotAvailableForAmount: 400 и 422 — отказ по параметрам запроса
+// (сумма, повторный order_id), а не недоступность кассы. Остальное — как есть.
+func mapCispayCreateError(err error) error {
+	var apiErr *cispay.APIError
+	if errors.As(err, &apiErr) && (apiErr.IsBadRequest() || apiErr.IsValidation()) {
+		return fmt.Errorf("%w: %w", ErrMethodNotAvailableForAmount, err)
+	}
+	return err
+}
+
+// SetCispayClient подключает клиент cisPay. Отдельным методом, а не параметром
+// NewPaymentService (как SetTrafficSplit): конструктор зовут и вспомогательные
+// утилиты. Вызывать сразу после NewPaymentService, до первого использования.
+func (s *PaymentService) SetCispayClient(client *cispay.Client) {
+	s.cispayClient = client
 }
 
 func (s PaymentService) ProcessPurchaseById(ctx context.Context, purchaseId int64) error {
@@ -1154,6 +1180,9 @@ func invoiceUsesMoynalogReceipt(p *database.Purchase) bool {
 		if database.InvoiceTypeIsPlatega(p.InvoiceType) {
 			return config.MoynalogReceiptForPlatega()
 		}
+		if database.InvoiceTypeIsCispay(p.InvoiceType) {
+			return config.MoynalogReceiptForCispay()
+		}
 	}
 	return false
 }
@@ -1217,6 +1246,14 @@ func invoiceDescriptionPlategaSuffix(t database.InvoiceType) string {
 		return " — Platega, worldwide"
 	case database.InvoiceTypePlategaCrypto:
 		return ""
+	case database.InvoiceTypeCispay:
+		return " — cisPay"
+	case database.InvoiceTypeCispaySBP:
+		return " — cisPay, СБП"
+	case database.InvoiceTypeCispayCard:
+		return " — cisPay, карта"
+	case database.InvoiceTypeCispayCrypto:
+		return ""
 	default:
 		return ""
 	}
@@ -1231,6 +1268,8 @@ func (s PaymentService) CreatePurchase(ctx context.Context, amount float64, mont
 	case database.InvoiceTypePlatega, database.InvoiceTypePlategaSBP, database.InvoiceTypePlategaCards, database.InvoiceTypePlategaAcquiring,
 		database.InvoiceTypePlategaWorldwide, database.InvoiceTypePlategaCrypto:
 		return s.createPlategaInvoice(ctx, amount, months, 0, customer, meta, tariffID, extras, invoiceType)
+	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
+		return s.createCispayInvoice(ctx, amount, months, 0, customer, meta, tariffID, extras, invoiceType)
 	case database.InvoiceTypeHeleket:
 		return s.createHeleketInvoice(ctx, amount, months, 0, customer, meta, tariffID, extras)
 	case database.InvoiceTypeTelegram:
@@ -1265,6 +1304,8 @@ func (s PaymentService) CreatePurchaseWithExtra(ctx context.Context, amount floa
 	case database.InvoiceTypePlatega, database.InvoiceTypePlategaSBP, database.InvoiceTypePlategaCards, database.InvoiceTypePlategaAcquiring,
 		database.InvoiceTypePlategaWorldwide, database.InvoiceTypePlategaCrypto:
 		return s.createPlategaInvoice(ctx, amount, months, extraHwid, customer, meta, tariffID, extras, invoiceType)
+	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
+		return s.createCispayInvoice(ctx, amount, months, extraHwid, customer, meta, tariffID, extras, invoiceType)
 	case database.InvoiceTypeHeleket:
 		return s.createHeleketInvoice(ctx, amount, months, extraHwid, customer, meta, tariffID, extras)
 	case database.InvoiceTypeTelegram:
@@ -1294,6 +1335,8 @@ func (s PaymentService) CreateHwidPurchase(ctx context.Context, amount float64, 
 	case database.InvoiceTypePlatega, database.InvoiceTypePlategaSBP, database.InvoiceTypePlategaCards, database.InvoiceTypePlategaAcquiring,
 		database.InvoiceTypePlategaWorldwide, database.InvoiceTypePlategaCrypto:
 		return s.createPlategaInvoice(ctx, amount, 0, extraHwid, customer, meta, nil, nil, invoiceType)
+	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
+		return s.createCispayInvoice(ctx, amount, 0, extraHwid, customer, meta, nil, nil, invoiceType)
 	case database.InvoiceTypeHeleket:
 		return s.createHeleketInvoice(ctx, amount, 0, extraHwid, customer, meta, nil, nil)
 	case database.InvoiceTypeTelegram:
@@ -1525,6 +1568,70 @@ func (s PaymentService) createPlategaInvoice(ctx context.Context, amount float64
 	return redirectURL, purchaseId, nil
 }
 
+// createCispayInvoice — счёт в cisPay: общая форма, СБП, карта или крипта.
+//
+// Сумма уходит в копейках и всегда в RUB (крипту cisPay пересчитывает сама).
+// order_id счёта — «<CISPAY_ORDER_PREFIX>-<id покупки>», id покупки едет и в
+// payload: по нему вебхук находит покупку обратно.
+func (s PaymentService) createCispayInvoice(ctx context.Context, amount float64, months int, extraHwid int, customer *database.Customer, meta *PromoMeta, tariffID *int64, extras *TariffPurchaseExtras, invoiceType database.InvoiceType) (url string, purchaseId int64, err error) {
+	if s.cispayClient == nil || !s.cispayClient.IsConfigured() {
+		return "", 0, fmt.Errorf("cispay client not configured")
+	}
+	provider, err := cispay.ProviderFor(s.cispayClient, invoiceType, config.CispayOrderPrefix())
+	if err != nil {
+		return "", 0, err
+	}
+	// Минимум CARD проверяем у себя: в cisPay за заведомым отказом ходить незачем.
+	if !cispay.MethodAvailableForAmount(invoiceType, amount) {
+		return "", 0, fmt.Errorf("%w: cispay card minimum is %.0f RUB, got %.2f", ErrMethodNotAvailableForAmount, cispay.MinCardAmountRub, amount)
+	}
+	pur := &database.Purchase{
+		InvoiceType: invoiceType,
+		Status:      database.PurchaseStatusNew,
+		Amount:      amount,
+		Currency:    "RUB",
+		CustomerID:  customer.ID,
+		Month:       months,
+		ExtraHwid:   extraHwid,
+		TariffID:    tariffID,
+	}
+	applyTariffPurchaseExtras(pur, extras)
+	ensurePurchaseKindExtraHwidOnly(pur)
+	applyTrafficPackFromCtx(ctx, pur)
+	if meta != nil {
+		pur.PromoCodeID = meta.PromoCodeID
+		pur.DiscountPercentApplied = meta.DiscountPercentApplied
+	}
+	purchaseId, err = s.purchaseRepository.Create(ctx, pur)
+	if err != nil {
+		slog.Error("Error creating purchase", "error", err)
+		return "", 0, err
+	}
+
+	ret := cispay.ReturnURLFromCtx(ctx)
+	if ret == "" {
+		ret = config.BotURL()
+	}
+	desc := receiptDescriptionCtx(ctx, months, extraHwid, extras, invoiceType)
+	redirectURL, paymentID, err := provider.CreateInvoice(ctx, purchaseId, customer.ID, amount, desc, ret)
+	if err != nil {
+		// В error тело ответа cisPay попадает как есть (без ключей и ссылок).
+		slog.Error("Error creating cispay invoice", "error", err, "invoice_type", invoiceType)
+		return "", 0, mapCispayCreateError(err)
+	}
+
+	updates := map[string]interface{}{
+		"cispay_id":  paymentID,
+		"cispay_url": redirectURL,
+		"status":     database.PurchaseStatusPending,
+	}
+	if err := s.purchaseRepository.UpdateFields(ctx, purchaseId, updates); err != nil {
+		slog.Error("Error updating purchase", "error", err)
+		return "", 0, err
+	}
+	return redirectURL, purchaseId, nil
+}
+
 // createHeleketInvoice — счёт в Heleket («Другая крипта»).
 //
 // Конкретную монету и сеть выбирает плательщик на странице Heleket; мы задаём
@@ -1743,6 +1850,11 @@ func (s PaymentService) CancelYookassaPayment(purchaseId int64) error {
 }
 
 func (s PaymentService) CancelPlategaPayment(purchaseId int64) error {
+	return s.cancelPurchaseAndNotify(purchaseId)
+}
+
+// CancelCispayPayment закрывает счёт cisPay (платёж не оплачен или истёк).
+func (s PaymentService) CancelCispayPayment(purchaseId int64) error {
 	return s.cancelPurchaseAndNotify(purchaseId)
 }
 

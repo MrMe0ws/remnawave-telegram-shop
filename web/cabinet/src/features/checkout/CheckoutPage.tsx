@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Gauge, Globe, Infinity as InfinityIcon, Smartphone, TriangleAlert } from 'lucide-react'
 
 import { AppLayout } from '@/components/AppLayout'
-import { api, ApiError, type PaymentPreviewResponse, type TariffItem } from '@/lib/api'
+import { api, ApiError, isMethodNotAvailableForAmount, type PaymentPreviewResponse, type TariffItem } from '@/lib/api'
 import { hapticSelection, useErrorHaptic } from '@/lib/haptic'
 import { cn, newIdempotencyKey } from '@/lib/utils'
 import { reservePaymentWindow } from '@/lib/payment-window'
@@ -141,6 +141,12 @@ export default function CheckoutPage() {
   const fallback = previewError && !preview
   const payAmount = preview ? preview.amount_rub : fallback ? catalogTotal : null
   const payUnit = preview ? amountSuffix : t('checkout.rub')
+  // Сумма в ₽ для скрытия способов с минимумом (карта cisPay от 50 ₽); Stars не считаем.
+  const methodAmountRub = payAmount != null && preview?.currency !== 'STARS' ? payAmount : null
+  const { setAmountRub } = checkoutMethod
+  useEffect(() => {
+    setAmountRub(methodAmountRub)
+  }, [methodAmountRub, setAmountRub])
 
   async function handlePay() {
     if (!selectedProvider) return
@@ -173,6 +179,8 @@ export default function CheckoutPage() {
       if (err instanceof ApiError) {
         if (err.status === 429) {
           setError(t('errors.tooManyRequests'))
+        } else if (isMethodNotAvailableForAmount(err)) {
+          setError(t('checkout.methodNotAvailableForAmount'))
         } else if (err.status === 400 || err.status === 422) {
           setError(t('checkout.notAvailable'))
         } else {

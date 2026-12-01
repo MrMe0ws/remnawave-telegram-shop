@@ -39,6 +39,8 @@ func invoiceTypeTitle(t database.InvoiceType) string {
 	case database.InvoiceTypePlatega, database.InvoiceTypePlategaSBP, database.InvoiceTypePlategaCards, database.InvoiceTypePlategaAcquiring,
 		database.InvoiceTypePlategaWorldwide, database.InvoiceTypePlategaCrypto:
 		return "Platega"
+	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
+		return "cisPay"
 	case database.InvoiceTypeHeleket:
 		return "Heleket"
 	default:
@@ -105,6 +107,10 @@ func paymentLinkBlock(p *database.Purchase) string {
 		database.InvoiceTypePlategaWorldwide, database.InvoiceTypePlategaCrypto:
 		if p.PlategaID != nil && strings.TrimSpace(*p.PlategaID) != "" {
 			return "🔗 платёж Platega: " + htmlCode(strings.TrimSpace(*p.PlategaID))
+		}
+	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
+		if p.CispayID != nil && strings.TrimSpace(*p.CispayID) != "" {
+			return "🔗 платёж cisPay: " + htmlCode(strings.TrimSpace(*p.CispayID))
 		}
 	case database.InvoiceTypeHeleket:
 		if p.HeleketID != nil && strings.TrimSpace(*p.HeleketID) != "" {

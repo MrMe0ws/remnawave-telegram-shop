@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -16,6 +17,7 @@ import (
 	"remnawave-tg-shop-bot/internal/config"
 	"remnawave-tg-shop-bot/internal/database"
 	"remnawave-tg-shop-bot/internal/loyalty"
+	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/payment"
 	"remnawave-tg-shop-bot/internal/platega"
 	"remnawave-tg-shop-bot/internal/remnawave"
@@ -275,7 +277,7 @@ func (h Handler) SellCallbackHandler(ctx context.Context, b *bot.Bot, update *mo
 		})...)
 	}
 
-	keyboard = h.appendPlategaPaymentRows(keyboard, langCode, tidStr, month, amount, extraCount)
+	keyboard = h.appendPlategaPaymentRows(keyboard, langCode, tidStr, month, amount, extraCount, h.sellScreenAmount(ctx, customer, tidStr, month, extraCount))
 
 	if config.IsTelegramStarsEnabled() {
 		shouldShowStarsButton := true
@@ -484,7 +486,7 @@ func (h Handler) PaymentCallbackHandler(_ context.Context, b *bot.Bot, update *m
 		if tidStr != "" {
 			backSell = fmt.Sprintf("%s?tid=%s&month=%d&amount=%d&extra=%d", CallbackSell, tidStr, month, price, extra)
 		}
-		h.notifyPaymentProviderUnavailable(ctx, b, update, langCode, backSell)
+		h.notifyPaymentCreateFailed(ctx, b, update, langCode, backSell, err)
 		return
 	}
 
@@ -615,6 +617,43 @@ func plategaInvoiceEnabled(it database.InvoiceType) bool {
 	return platega.MethodEnabled(it, config.PlategaMethodEnabled)
 }
 
+func cispayInvoiceEnabled(it database.InvoiceType) bool {
+	return cispay.MethodEnabled(it, config.CispayMethodEnabled)
+}
+
+// cispayButtonKeys — ключи переводов кнопок cisPay по id способа.
+var cispayButtonKeys = map[string]string{
+	"all":    "cispay_button",
+	"sbp":    "cispay_sbp_button",
+	"card":   "cispay_card_button",
+	"crypto": "cispay_crypto_button",
+}
+
+// cispayButtons — кнопки включённых способов cisPay в порядке настройки.
+// amountRub — итоговая сумма счёта, если она известна (0 — неизвестна): кнопки,
+// которыми такую сумму не оплатить (CARD дешевле 50 ₽), не показываются.
+func (h Handler) cispayButtons(langCode string, amountRub int, callback func(database.InvoiceType) string) [][]models.InlineKeyboardButton {
+	if !config.IsCispayEnabled() {
+		return nil
+	}
+	var rows [][]models.InlineKeyboardButton
+	for _, id := range config.CispayPaymentMethods() {
+		it, ok := cispay.InvoiceTypeForMethod(id)
+		if !ok {
+			continue
+		}
+		if amountRub > 0 && !cispay.MethodAvailableForAmount(it, float64(amountRub)) {
+			continue
+		}
+		rows = append(rows, []models.InlineKeyboardButton{
+			h.translation.WithButton(langCode, cispayButtonKeys[id], models.InlineKeyboardButton{
+				CallbackData: callback(it),
+			}),
+		})
+	}
+	return rows
+}
+
 // plategaButtonKeys — ключи переводов кнопок Platega по id способа.
 var plategaButtonKeys = map[string]string{
 	"all":       "platega_button",
@@ -644,8 +683,11 @@ func (h Handler) plategaButtons(langCode string, callback func(database.InvoiceT
 	return rows
 }
 
-func (h Handler) appendPlategaPaymentRows(keyboard [][]models.InlineKeyboardButton, langCode, tidStr, month, amount string, extraCount int) [][]models.InlineKeyboardButton {
+func (h Handler) appendPlategaPaymentRows(keyboard [][]models.InlineKeyboardButton, langCode, tidStr, month, amount string, extraCount int, cardAmount int) [][]models.InlineKeyboardButton {
 	keyboard = append(keyboard, h.plategaButtons(langCode, func(it database.InvoiceType) string {
+		return paymentCallbackQuery(tidStr, month, string(it), amount, extraCount)
+	})...)
+	keyboard = append(keyboard, h.cispayButtons(langCode, cardAmount, func(it database.InvoiceType) string {
 		return paymentCallbackQuery(tidStr, month, string(it), amount, extraCount)
 	})...)
 	if config.IsHeleketEnabled() {
@@ -658,8 +700,11 @@ func (h Handler) appendPlategaPaymentRows(keyboard [][]models.InlineKeyboardButt
 	return keyboard
 }
 
-func (h Handler) appendPlategaAddDevicePaymentRows(keyboard [][]models.InlineKeyboardButton, langCode string, target int) [][]models.InlineKeyboardButton {
+func (h Handler) appendPlategaAddDevicePaymentRows(keyboard [][]models.InlineKeyboardButton, langCode string, target int, cardAmount int) [][]models.InlineKeyboardButton {
 	keyboard = append(keyboard, h.plategaButtons(langCode, func(it database.InvoiceType) string {
+		return fmt.Sprintf("%s?target=%d&invoiceType=%s", CallbackAddDevicePayment, target, it)
+	})...)
+	keyboard = append(keyboard, h.cispayButtons(langCode, cardAmount, func(it database.InvoiceType) string {
 		return fmt.Sprintf("%s?target=%d&invoiceType=%s", CallbackAddDevicePayment, target, it)
 	})...)
 	if config.IsHeleketEnabled() {
@@ -776,14 +821,61 @@ func (h Handler) appendPendingDiscountToPricingHTML(ctx context.Context, lang st
 	return base + "\n\n" + note
 }
 
+// notifyPaymentCreateFailed — ответ на сбой создания счёта: отказ кассы по
+// сумме (ErrMethodNotAvailableForAmount) отличается от её недоступности.
+func (h Handler) notifyPaymentCreateFailed(ctx context.Context, b *bot.Bot, update *models.Update, langCode, backCallbackData string, createErr error) {
+	if errors.Is(createErr, payment.ErrMethodNotAvailableForAmount) {
+		h.notifyPaymentMessage(ctx, b, update, langCode, backCallbackData, "payment_method_not_available_for_amount")
+		return
+	}
+	h.notifyPaymentProviderUnavailable(ctx, b, update, langCode, backCallbackData)
+}
+
+// sellScreenAmount — сумма счёта за выбранный период (с доп. устройствами и
+// скидками) для решения, какие кнопки показать; 0 — не удалось посчитать.
+// Точная сумма всё равно считается при создании счёта, сервер проверит её сам.
+func (h Handler) sellScreenAmount(ctx context.Context, customer *database.Customer, tidStr, month string, extra int) int {
+	monthInt := parseIntSafe(month)
+	if customer == nil || monthInt <= 0 {
+		return 0
+	}
+	var price int
+	if tidStr != "" && config.SalesMode() == "tariffs" && h.tariffRepository != nil {
+		tid := parseInt64Safe(tidStr)
+		if tid <= 0 {
+			return 0
+		}
+		_, amount, _, _, err := payment.ResolveTariffPurchase(ctx, h.tariffRepository, customer, tid, monthInt, false)
+		if err != nil {
+			return 0
+		}
+		price = amount
+	} else {
+		price = config.Price(monthInt)
+	}
+	if price <= 0 {
+		return 0
+	}
+	if extra > 0 && customer.HwidLimitOverride == nil && config.HwidExtraDevicesEnabled() {
+		price += config.HwidAddPrice() * extra * monthInt
+	}
+	h.checkoutPromoMeta(ctx, customer, database.InvoiceTypeCispayCard, &price)
+	return price
+}
+
 // notifyPaymentProviderUnavailable сообщает о сбое платёжного провайдера и предлагает вернуться назад (отвечает на callback, чтобы снять «часики»).
 func (h Handler) notifyPaymentProviderUnavailable(ctx context.Context, b *bot.Bot, update *models.Update, langCode, backCallbackData string) {
+	h.notifyPaymentMessage(ctx, b, update, langCode, backCallbackData, "payment_provider_unavailable")
+}
+
+// notifyPaymentMessage — сообщение об ошибке оплаты с кнопкой «Назад».
+func (h Handler) notifyPaymentMessage(ctx context.Context, b *bot.Bot, update *models.Update, langCode, backCallbackData, textKey string) {
 	if update.CallbackQuery != nil {
 		_, _ = b.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{
 			CallbackQueryID: update.CallbackQuery.ID,
 		})
 	}
-	text := h.translation.GetText(langCode, "payment_provider_unavailable")
+	text := h.translation.GetText(langCode, textKey)
 	markup := models.InlineKeyboardMarkup{
 		InlineKeyboard: [][]models.InlineKeyboardButton{
 			{h.translation.WithButton(langCode, "back_button", models.InlineKeyboardButton{CallbackData: backCallbackData})},

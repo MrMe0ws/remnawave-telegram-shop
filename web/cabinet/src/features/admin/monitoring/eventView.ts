@@ -104,6 +104,7 @@ const PROVIDER_LABEL: Record<string, string> = {
   yookasa: 'ЮKassa',
   yookassa: 'ЮKassa',
   platega: 'Platega',
+  cispay: 'cisPay',
   heleket: 'Heleket',
   crypto: 'CryptoPay',
   cryptopay: 'CryptoPay',

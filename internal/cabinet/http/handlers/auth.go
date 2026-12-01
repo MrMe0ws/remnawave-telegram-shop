@@ -191,6 +191,10 @@ func (h *AuthHandler) AuthBootstrap(w http.ResponseWriter, r *http.Request) {
 			"platega_acquiring": botcfg.PlategaMethodEnabled("acquiring"),
 			"platega_worldwide": botcfg.PlategaMethodEnabled("worldwide"),
 			"platega_crypto":    botcfg.PlategaMethodEnabled("crypto"),
+			"cispay":            botcfg.CispayMethodEnabled("all"),
+			"cispay_sbp":        botcfg.CispayMethodEnabled("sbp"),
+			"cispay_card":       botcfg.CispayMethodEnabled("card"),
+			"cispay_crypto":     botcfg.CispayMethodEnabled("crypto"),
 			"heleket":           botcfg.IsHeleketEnabled(),
 		},
 		// YOOKASA_PAYMENT_METHODS: кнопки ЮKassa по способам; ["all"] — одна
@@ -198,9 +202,14 @@ func (h *AuthHandler) AuthBootstrap(w http.ResponseWriter, r *http.Request) {
 		"yookassa_methods": botcfg.YookasaPaymentMethods(),
 		// PLATEGA_PAYMENT_METHODS: кнопки Platega по способам, порядок как в настройке.
 		"platega_methods": botcfg.PlategaPaymentMethods(),
+		// CISPAY_PAYMENT_METHODS: кнопки cisPay по способам, порядок как в настройке.
+		"cispay_methods": botcfg.CispayPaymentMethods(),
 		// CABINET_CHECKOUT_DEFAULT_METHOD: способ, выбранный заранее для тех,
 		// кто ещё не платил. Пусто — ничего не выбрано.
 		"checkout_default_method": botcfg.CheckoutDefaultMethod(),
+		// CABINET_PAYMENT_METHOD_LABELS: свои названия кнопок способов оплаты
+		// {id: название}; кабинет показывает их только в русском интерфейсе.
+		"payment_method_labels": botcfg.PaymentMethodLabels(),
 		// Группа «Лендинг» в настройках бота: свои тексты, видимые блоки, раскладка.
 		"landing": botcfg.LandingPublic(),
 	}

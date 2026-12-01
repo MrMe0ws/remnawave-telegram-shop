@@ -30,7 +30,32 @@ const (
 	InvoiceTypePlategaCrypto    InvoiceType = "plt_crypto"
 	// Heleket (https://heleket.com) — криптоплатежи, в интерфейсе «Другая крипта».
 	InvoiceTypeHeleket InvoiceType = "heleket"
+	// cisPay (https://cispay.app): общая форма, СБП, карта, крипта.
+	InvoiceTypeCispay       InvoiceType = "cispay"
+	InvoiceTypeCispaySBP    InvoiceType = "csp_sbp"
+	InvoiceTypeCispayCard   InvoiceType = "csp_card"
+	InvoiceTypeCispayCrypto InvoiceType = "csp_crypto"
 )
+
+// CispayInvoiceTypes перечисляет все invoice_type cisPay (поллинг, статистика).
+func CispayInvoiceTypes() []InvoiceType {
+	return []InvoiceType{
+		InvoiceTypeCispay,
+		InvoiceTypeCispaySBP,
+		InvoiceTypeCispayCard,
+		InvoiceTypeCispayCrypto,
+	}
+}
+
+// InvoiceTypeIsCispay — true для любого метода cisPay.
+func InvoiceTypeIsCispay(t InvoiceType) bool {
+	switch t {
+	case InvoiceTypeCispay, InvoiceTypeCispaySBP, InvoiceTypeCispayCard, InvoiceTypeCispayCrypto:
+		return true
+	default:
+		return false
+	}
+}
 
 // PlategaInvoiceTypes перечисляет все invoice_type Platega (поллинг, статистика).
 func PlategaInvoiceTypes() []InvoiceType {
@@ -57,7 +82,7 @@ func InvoiceTypeIsPlatega(t InvoiceType) bool {
 
 // InvoiceTypeIsPlategaCryptoOrCryptopay — оплаты, где в публичных и налоговых формулировках нельзя указывать криптовалюту.
 func InvoiceTypeIsPlategaCryptoOrCryptopay(t InvoiceType) bool {
-	return t == InvoiceTypeCrypto || t == InvoiceTypePlategaCrypto
+	return t == InvoiceTypeCrypto || t == InvoiceTypePlategaCrypto || t == InvoiceTypeCispayCrypto
 }
 
 type PurchaseStatus string
@@ -98,6 +123,8 @@ type Purchase struct {
 	PlategaURL             *string        `db:"platega_url"`
 	HeleketID              *string        `db:"heleket_id"`
 	HeleketURL             *string        `db:"heleket_url"`
+	CispayID               *string        `db:"cispay_id"`
+	CispayURL              *string        `db:"cispay_url"`
 	ExtraHwid              int            `db:"extra_hwid"`
 	PromoCodeID            *int64         `db:"promo_code_id"`
 	DiscountPercentApplied *int           `db:"discount_percent_applied"`
@@ -135,6 +162,7 @@ var purchaseColumns = []string{
 	"tariff_id", "purchase_kind", "is_early_downgrade",
 	"platega_id", "platega_url",
 	"heleket_id", "heleket_url",
+	"cispay_id", "cispay_url",
 	"traffic_pack_id", "traffic_pack_kind", "traffic_pack_bytes",
 }
 
@@ -149,6 +177,7 @@ func purchaseScanArgs(p *Purchase) []interface{} {
 		&p.TariffID, &p.PurchaseKind, &p.IsEarlyDowngrade,
 		&p.PlategaID, &p.PlategaURL,
 		&p.HeleketID, &p.HeleketURL,
+		&p.CispayID, &p.CispayURL,
 		&p.TrafficPackID, &p.TrafficPackKind, &p.TrafficPackBytes,
 	}
 }
@@ -158,8 +187,8 @@ func (cr *PurchaseRepository) Create(ctx context.Context, purchase *Purchase) (i
 		purchase.PurchaseKind = PurchaseKindSubscription
 	}
 	buildInsert := sq.Insert("purchase").
-		Columns("amount", "customer_id", "month", "currency", "expire_at", "status", "invoice_type", "crypto_invoice_id", "crypto_invoice_url", "yookasa_url", "yookasa_id", "platega_id", "platega_url", "heleket_id", "heleket_url", "extra_hwid", "promo_code_id", "discount_percent_applied", "tariff_id", "purchase_kind", "is_early_downgrade", "traffic_pack_id", "traffic_pack_kind", "traffic_pack_bytes").
-		Values(purchase.Amount, purchase.CustomerID, purchase.Month, purchase.Currency, purchase.ExpireAt, purchase.Status, purchase.InvoiceType, purchase.CryptoInvoiceID, purchase.CryptoInvoiceLink, purchase.YookasaURL, purchase.YookasaID, purchase.PlategaID, purchase.PlategaURL, purchase.HeleketID, purchase.HeleketURL, purchase.ExtraHwid, purchase.PromoCodeID, purchase.DiscountPercentApplied, purchase.TariffID, purchase.PurchaseKind, purchase.IsEarlyDowngrade, purchase.TrafficPackID, purchase.TrafficPackKind, purchase.TrafficPackBytes).
+		Columns("amount", "customer_id", "month", "currency", "expire_at", "status", "invoice_type", "crypto_invoice_id", "crypto_invoice_url", "yookasa_url", "yookasa_id", "platega_id", "platega_url", "heleket_id", "heleket_url", "cispay_id", "cispay_url", "extra_hwid", "promo_code_id", "discount_percent_applied", "tariff_id", "purchase_kind", "is_early_downgrade", "traffic_pack_id", "traffic_pack_kind", "traffic_pack_bytes").
+		Values(purchase.Amount, purchase.CustomerID, purchase.Month, purchase.Currency, purchase.ExpireAt, purchase.Status, purchase.InvoiceType, purchase.CryptoInvoiceID, purchase.CryptoInvoiceLink, purchase.YookasaURL, purchase.YookasaID, purchase.PlategaID, purchase.PlategaURL, purchase.HeleketID, purchase.HeleketURL, purchase.CispayID, purchase.CispayURL, purchase.ExtraHwid, purchase.PromoCodeID, purchase.DiscountPercentApplied, purchase.TariffID, purchase.PurchaseKind, purchase.IsEarlyDowngrade, purchase.TrafficPackID, purchase.TrafficPackKind, purchase.TrafficPackBytes).
 		Suffix("RETURNING id").
 		PlaceholderFormat(sq.Dollar)
 
@@ -452,6 +481,10 @@ func (pr *PurchaseRepository) FindSuccessfulPaidPurchaseByCustomer(ctx context.C
 				sq.Eq{"invoice_type": InvoiceTypePlategaWorldwide},
 				sq.Eq{"invoice_type": InvoiceTypePlategaCrypto},
 				sq.Eq{"invoice_type": InvoiceTypeHeleket},
+				sq.Eq{"invoice_type": InvoiceTypeCispay},
+				sq.Eq{"invoice_type": InvoiceTypeCispaySBP},
+				sq.Eq{"invoice_type": InvoiceTypeCispayCard},
+				sq.Eq{"invoice_type": InvoiceTypeCispayCrypto},
 			},
 		}).
 		OrderBy("paid_at DESC").
@@ -714,6 +747,7 @@ const adminPurchaseSelectCols = `p.id, p.amount, p.customer_id, p.created_at, p.
 	p.tariff_id, p.purchase_kind, p.is_early_downgrade,
 	p.platega_id, p.platega_url,
 	p.heleket_id, p.heleket_url,
+	p.cispay_id, p.cispay_url,
 	p.traffic_pack_id, p.traffic_pack_kind, p.traffic_pack_bytes,
 	c.telegram_id, c.telegram_username, c.is_web_only`
 

@@ -1182,12 +1182,13 @@ setup_bot() {
     set_env CABINET_ENABLED "false"
   fi
 
-  ask_yn reset_payments "Выставить минимальные платежи (только Stars; YooKassa/Crypto/Platega выкл)?" N
+  ask_yn reset_payments "Выставить минимальные платежи (только Stars; YooKassa/Crypto/Platega/cisPay выкл)?" N
   if [[ "$reset_payments" == "y" ]]; then
     set_env TELEGRAM_STARS_ENABLED "true"
     set_env YOOKASA_ENABLED "false"
     set_env CRYPTO_PAY_ENABLED "false"
     set_env PLATEGA_ENABLED "false"
+    set_env CISPAY_ENABLED "false"
     set_env TRIBUTE_WEBHOOK_URL ""
     set_env MOYNALOG_ENABLED "false"
     set_env SUPPORT_BOT_API "false"

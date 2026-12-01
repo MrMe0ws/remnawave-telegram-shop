@@ -5,6 +5,7 @@ import { Bitcoin, ChevronDown, CreditCard, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ProviderMethodButton } from '@/components/ProviderMethodButton'
+import { usePaymentMethodLabel } from '@/features/checkout/paymentMethods'
 
 export const PLATEGA_METHOD_ORDER = [
   'platega_sbp',
@@ -20,20 +21,26 @@ export function enabledPlategaMethods(enabled: Record<string, boolean | undefine
   return PLATEGA_METHOD_ORDER.filter((p) => Boolean(enabled[p]))
 }
 
-function plategaParentTitle(t: (k: string) => string, methods: PlategaMethodId[]): string {
+type LabelFn = (id: string, fallback: string) => string
+
+function plategaParentTitle(t: (k: string) => string, methods: PlategaMethodId[], label: LabelFn): string {
   const hasSbp = methods.includes('platega_sbp')
   const hasCard = methods.some(
     (p) => p === 'platega_cards' || p === 'platega_acquiring' || p === 'platega_worldwide',
   )
   const hasCrypto = methods.includes('platega_crypto')
   const parts: string[] = []
-  if (hasSbp) parts.push(t('checkout.plategaSbp'))
+  if (hasSbp) parts.push(label('platega_sbp', t('checkout.plategaSbp')))
   if (hasCard) parts.push(t('checkout.plategaCards'))
-  if (hasCrypto) parts.push(t('checkout.plategaCrypto'))
+  if (hasCrypto) parts.push(label('platega_crypto', t('checkout.plategaCrypto')))
   return parts.join(' / ')
 }
 
-function plategaMethodLabel(t: (k: string) => string, id: PlategaMethodId): string {
+function plategaMethodLabel(t: (k: string) => string, id: PlategaMethodId, label: LabelFn): string {
+  return label(id, plategaMethodDefaultLabel(t, id))
+}
+
+function plategaMethodDefaultLabel(t: (k: string) => string, id: PlategaMethodId): string {
   switch (id) {
     case 'platega_sbp':
       return t('checkout.plategaSbp')
@@ -97,11 +104,12 @@ type Props = {
 
 export function PlategaPaymentExpand({ enabled, selected, onSelect, variant = 'checkout' }: Props) {
   const { t } = useTranslation()
+  const label = usePaymentMethodLabel()
   const methods = useMemo(() => enabledPlategaMethods(enabled), [enabled])
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const selectedPlatega = methods.includes(selected as PlategaMethodId)
-  const parentTitle = plategaParentTitle(t, methods)
+  const parentTitle = plategaParentTitle(t, methods, label)
   const compactDropdown = variant === 'compact' && methods.length > 1
 
   useEffect(() => {
@@ -137,7 +145,7 @@ export function PlategaPaymentExpand({ enabled, selected, onSelect, variant = 'c
         >
           <span className="shrink-0 pt-0.5">{plategaMethodIconCompact(only)}</span>
           <span className="flex min-w-0 flex-col items-start gap-0.5">
-            <span className="text-sm font-medium leading-tight">{plategaMethodLabel(t, only)}</span>
+            <span className="text-sm font-medium leading-tight">{plategaMethodLabel(t, only, label)}</span>
             <span className={hwidCompactProviderHintClass(sel)}>{t('checkout.providerHintPlatega')}</span>
           </span>
         </Button>
@@ -148,7 +156,7 @@ export function PlategaPaymentExpand({ enabled, selected, onSelect, variant = 'c
         selected={selected === only}
         onClick={() => onSelect(only)}
         icon={plategaMethodIcon(only)}
-        label={plategaMethodLabel(t, only)}
+        label={plategaMethodLabel(t, only, label)}
         description="Platega"
       />
     )
@@ -223,7 +231,7 @@ export function PlategaPaymentExpand({ enabled, selected, onSelect, variant = 'c
                 >
                   <span className="shrink-0 pt-0.5">{plategaMethodIconCompact(id)}</span>
                   <span className="flex min-w-0 flex-col items-start gap-0.5">
-                    <span className="text-sm font-medium leading-tight">{plategaMethodLabel(t, id)}</span>
+                    <span className="text-sm font-medium leading-tight">{plategaMethodLabel(t, id, label)}</span>
                     <span className={hwidCompactProviderHintClass(sel)}>{t('checkout.providerHintPlatega')}</span>
                   </span>
                 </Button>
@@ -264,7 +272,7 @@ export function PlategaPaymentExpand({ enabled, selected, onSelect, variant = 'c
                 setOpen(true)
               }}
               icon={plategaMethodIcon(id)}
-              label={plategaMethodLabel(t, id)}
+              label={plategaMethodLabel(t, id, label)}
               description="Platega"
             />
           ))}

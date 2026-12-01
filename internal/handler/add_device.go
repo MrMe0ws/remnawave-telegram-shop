@@ -312,7 +312,9 @@ func (h Handler) AddDevicePaymentCallbackHandler(ctx context.Context, b *bot.Bot
 	amount := calcProportionalPrice(pricePerMonth, delta, daysLeft)
 
 	if params["invoiceType"] == "" {
-		h.showDevicePaymentMethods(ctx, b, callbackMessage, langCode, target, amount)
+		cardAmount := amount
+		h.checkoutPromoMeta(ctx, customer, database.InvoiceTypeCispayCard, &cardAmount)
+		h.showDevicePaymentMethods(ctx, b, callbackMessage, langCode, target, amount, cardAmount)
 		return
 	}
 
@@ -328,7 +330,7 @@ func (h Handler) AddDevicePaymentCallbackHandler(ctx context.Context, b *bot.Bot
 	paymentURL, purchaseId, err := h.paymentService.CreateHwidPurchase(ctxWithUsername, float64(amt), delta, customer, invoiceType, meta)
 	if err != nil {
 		slog.Error("Error creating hwid payment", "error", err)
-		h.notifyPaymentProviderUnavailable(ctx, b, update, langCode, fmt.Sprintf("%s?target=%d", CallbackAddDevicePayment, target))
+		h.notifyPaymentCreateFailed(ctx, b, update, langCode, fmt.Sprintf("%s?target=%d", CallbackAddDevicePayment, target), err)
 		return
 	}
 
@@ -413,7 +415,7 @@ func (h Handler) showDeviceChangeConfirm(ctx context.Context, b *bot.Bot, callba
 	logEditError("Error sending confirm device message", err)
 }
 
-func (h Handler) showDevicePaymentMethods(ctx context.Context, b *bot.Bot, callbackMessage *models.Message, langCode string, target, amount int) {
+func (h Handler) showDevicePaymentMethods(ctx context.Context, b *bot.Bot, callbackMessage *models.Message, langCode string, target, amount, cardAmount int) {
 	var keyboard [][]models.InlineKeyboardButton
 
 	if config.IsCryptoPayEnabled() {
@@ -428,7 +430,7 @@ func (h Handler) showDevicePaymentMethods(ctx context.Context, b *bot.Bot, callb
 		})...)
 	}
 
-	keyboard = h.appendPlategaAddDevicePaymentRows(keyboard, langCode, target)
+	keyboard = h.appendPlategaAddDevicePaymentRows(keyboard, langCode, target, cardAmount)
 
 	if config.IsTelegramStarsEnabled() {
 		shouldShowStarsButton := true

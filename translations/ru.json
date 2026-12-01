@@ -129,10 +129,23 @@
   "platega_crypto_button": {
     "text": "₿ Крипта - Platega"
   },
+  "cispay_button": {
+    "text": "💳 cisPay"
+  },
+  "cispay_sbp_button": {
+    "text": "💳 СБП - cisPay"
+  },
+  "cispay_card_button": {
+    "text": "💳 Карта - cisPay"
+  },
+  "cispay_crypto_button": {
+    "text": "₿ Крипта - cisPay"
+  },
   "heleket_button": {
     "text": "₿ Другая крипта"
   },
   "pay_button": "💸 Оплатить",
+  "payment_method_not_available_for_amount": "Этим способом нельзя оплатить такую сумму 😔\nВыберите другой способ оплаты",
   "payment_provider_unavailable": "Платежная система временно не доступна 😔\nПопробуйте позже или используйте другой способ оплаты",
   "subscription_active": "📅 Подписка действует до <b><i>%s</i></b>",
   "traffic_limit": "\n\nЛимит - %s/%s гб",
@@ -335,6 +348,9 @@
   "purchase_history_method_platega_sbp": "СБП",
   "purchase_history_method_platega_card": "Карта",
   "purchase_history_method_platega_crypto": "Крипта",
+  "purchase_history_method_cispay_sbp": "СБП",
+  "purchase_history_method_cispay_card": "Карта",
+  "purchase_history_method_cispay_crypto": "Крипта",
   "purchase_history_method_heleket": "Другая крипта",
   "purchase_history_method_stars": "ТГ звезды",
   "purchase_history_method_crypto": "Крипто",

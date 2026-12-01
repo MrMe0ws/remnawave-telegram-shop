@@ -36,6 +36,9 @@ const PRICE_PROVIDER_ORDER = [
   'platega_acquiring',
   'platega_worldwide',
   'platega_crypto',
+  'cispay',
+  'cispay_sbp',
+  'cispay_crypto',
   'cryptopay',
   'heleket',
 ] as const
