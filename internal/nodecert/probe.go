@@ -38,7 +38,7 @@ var dialTLS = func(ctx context.Context, addr, serverName string) (*x509.Certific
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	certs := conn.(*tls.Conn).ConnectionState().PeerCertificates
 	if len(certs) == 0 {
 		return nil, errors.New("no peer certificate")

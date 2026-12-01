@@ -12,11 +12,10 @@ import (
 )
 
 type captured struct {
-	method  string
-	path    string
-	header  http.Header
-	body    map[string]json.RawMessage
-	rawBody string
+	method string
+	path   string
+	header http.Header
+	body   map[string]json.RawMessage
 }
 
 func newTestClient(t *testing.T, status int, response string) (*Client, *captured) {
