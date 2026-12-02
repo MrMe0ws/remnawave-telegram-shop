@@ -177,6 +177,9 @@ export function AdminModal({
                 <div
                   className={cn(
                     'flex size-9 shrink-0 items-center justify-center rounded-lg',
+                    // Кнопка в шапке и крестик вместе не оставляют заголовку места
+                    // на узком телефоне — значок там уступает.
+                    view.headerAction && !hideClose && 'max-sm:hidden',
                     iconStyles.boxClassName,
                   )}
                 >
@@ -190,25 +193,29 @@ export function AdminModal({
                 )}
               </div>
             </div>
-            {view.headerAction && (
-              <div
-                className="shrink-0"
-                onPointerDown={(e) => e.stopPropagation()}
-                onTouchStart={(e) => e.stopPropagation()}
-              >
-                {view.headerAction}
-              </div>
-            )}
-            {!(hideClose && view.headerAction) && (
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-btn p-1 hover:bg-accent"
-                aria-label={t('common.close')}
-              >
-                <X className="size-4" />
-              </button>
-            )}
+            {/* Кнопка шапки и крестик — одной группой справа, иначе justify-between
+                разнесёт их и кнопка встанет посередине. */}
+            <div className="flex shrink-0 items-center gap-2">
+              {view.headerAction && (
+                <div
+                  className="shrink-0"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                >
+                  {view.headerAction}
+                </div>
+              )}
+              {!(hideClose && view.headerAction) && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-btn p-1 hover:bg-accent"
+                  aria-label={t('common.close')}
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+            </div>
           </div>
           {/* Нижний отступ с учётом кнопок навигации Android несёт последний
               блок: футер, а без него — тело окна. */}

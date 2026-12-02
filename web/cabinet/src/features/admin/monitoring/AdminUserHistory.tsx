@@ -61,7 +61,6 @@ function HistoryModal({ customerId, onClose }: { customerId: number; onClose: ()
       // краем окна, даже когда событий у клиента нет.
       panelClassName="min-h-[min(30rem,92dvh)] sm:max-h-[min(86dvh,860px)]"
       bodyClassName="px-4 pb-4 pt-3 sm:px-5"
-      hideClose
       headerAction={<EventFilterMenu value={filter} onChange={setFilter} botActionsAvailable={false} align="right" />}
     >
       {feed.loading && feed.items.length === 0 ? (

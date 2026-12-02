@@ -92,6 +92,12 @@ func TestDeriveCustomerStatus(t *testing.T) {
 	if got := deriveCustomerStatus(trialCust, &paidSubs); got != "trial" {
 		t.Fatalf("active trial: got %q", got)
 	}
+	// Тариф назначен админом без оплаты — клиент на тарифе, а не на пробном.
+	tariffID := int64(3)
+	manualTariff := &database.Customer{ExpireAt: &future, SubscriptionLink: &link, CurrentTariffID: &tariffID}
+	if got := deriveCustomerStatus(manualTariff, &paidSubs); got != "active" {
+		t.Fatalf("manual tariff without payment: got %q", got)
+	}
 	paidSubs = 1
 	if got := deriveCustomerStatus(trialCust, &paidSubs); got != "active" {
 		t.Fatalf("active paid: got %q", got)

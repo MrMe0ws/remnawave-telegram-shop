@@ -245,7 +245,9 @@ func deriveCustomerStatus(c *database.Customer, paidSubs *int) string {
 	now := time.Now()
 	if c.ExpireAt != nil && c.ExpireAt.After(now) {
 		hasLink := c.SubscriptionLink != nil && strings.TrimSpace(*c.SubscriptionLink) != ""
-		if paidSubs != nil && *paidSubs == 0 && hasLink {
+		// Как sqlCustomerIsTrial: тариф, назначенный админом без оплаты, — уже не пробный.
+		noTariff := c.CurrentTariffID == nil || *c.CurrentTariffID <= 0
+		if paidSubs != nil && *paidSubs == 0 && hasLink && noTariff {
 			return "trial"
 		}
 		return "active"

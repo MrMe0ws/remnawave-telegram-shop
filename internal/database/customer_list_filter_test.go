@@ -18,7 +18,7 @@ func TestCustomerTariffWhere(t *testing.T) {
 	}{
 		{in: "", wantNil: true},
 		{in: "  ", wantNil: true},
-		{in: "trial", contains: []string{"NOT EXISTS (SELECT 1 FROM purchase"}},
+		{in: "trial", contains: []string{"NOT EXISTS (SELECT 1 FROM purchase", "customer.current_tariff_id IS NULL AND NOT EXISTS"}},
 		{in: "none", contains: []string{"NOT (", "current_tariff_id IS NULL"}},
 		{in: "7", contains: []string{"NOT (", "current_tariff_id = ?"}, args: 1},
 		{in: "0", wantErr: true},

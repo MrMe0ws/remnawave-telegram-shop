@@ -1198,9 +1198,12 @@ func customerListWhere(scope CustomerListScope) sq.Sqlizer {
 	}
 }
 
-// sqlCustomerIsTrial — клиент на пробном: подписка действует, ссылка выдана, оплат подписки не было.
-// Это же условие у фильтра «Триалы» и у слова «Триал» в столбце «Тариф» админки.
-const sqlCustomerIsTrial = `(customer.expire_at IS NOT NULL AND customer.expire_at > NOW() AND customer.subscription_link IS NOT NULL AND TRIM(customer.subscription_link) <> '' AND NOT EXISTS (SELECT 1 FROM purchase p WHERE p.customer_id = customer.id AND p.status = 'paid' AND p.month > 0))`
+// sqlCustomerIsTrial — клиент на пробном: подписка действует, ссылка выдана, оплат подписки не было
+// и тариф не назначен. Тариф без оплаты ставит только админ руками (бот при выдаче триала его не
+// трогает) — такой клиент на этом тарифе, а не на пробном.
+// Это же условие у фильтра «Триалы» и у слова «Триал» в столбце «Тариф» админки;
+// в Go его повторяет deriveCustomerStatus.
+const sqlCustomerIsTrial = `(customer.expire_at IS NOT NULL AND customer.expire_at > NOW() AND customer.subscription_link IS NOT NULL AND TRIM(customer.subscription_link) <> '' AND customer.current_tariff_id IS NULL AND NOT EXISTS (SELECT 1 FROM purchase p WHERE p.customer_id = customer.id AND p.status = 'paid' AND p.month > 0))`
 
 // Особые значения фильтра по тарифу. Иначе фильтр — id тарифа.
 const (
