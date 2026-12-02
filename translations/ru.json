@@ -1,5 +1,5 @@
 {
-  "greeting": "🎁 7 дней VPN бесплатно!\nПодключайся прямо сейчас!\n\n🌐 Сервера:<blockquote>🇩🇪 Германия • 🇸🇪 Швеция • 🇱🇻 Латвия • 🇷🇺 Россия</blockquote>\n\n🚀 Высокая скорость\n🚫 Нет рекламы\n\n🌐 Личный кабинет: cabinet.me0ws.store",
+  "greeting": "🎁 Мой VPN — пробный период бесплатно!\nПодключайся прямо сейчас!\n\n🚀 Высокая скорость\n🚫 Нет рекламы\n\n🌐 Личный кабинет: example.com",
   "cabinet_minimal_user_line": "👤 <b>%s</b>",
   "cabinet_minimal_status_active": "📱 Подписка: 💎 Активна",
   "cabinet_minimal_status_expired": "📱 Подписка: 🔴 Истекла",
@@ -7,7 +7,7 @@
   "cabinet_minimal_date_line": "📅 До %s",
   "cabinet_minimal_date_placeholder": "—",
   "cabinet_minimal_expiring": "⚠️ истекает через %d дн.",
-  "cabinet_minimal_footer": "🌐Личный кабинет - cabinet.me0ws.store\n<b>⭐️ КУПИТЬ STARS/PREMIUM - @meows_stars_bot</b>",
+  "cabinet_minimal_footer": "🌐 Личный кабинет - example.com\n📰 Новости - @your_channel",
   "cabinet_minimal_btn_trial": {
     "text": "Попробовать бесплатно",
     "emoji_id": "5424972470023104089",

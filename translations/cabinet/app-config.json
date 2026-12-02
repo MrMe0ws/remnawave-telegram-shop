@@ -4,9 +4,9 @@
       "ru"
     ],
     "branding": {
-      "name": "МЯУС VPN",
-      "logoUrl": "https://meows.gg/img/main/meowsvpn.jpg",
-      "supportUrl": "https://t.me/Meows_support_bot"
+      "name": "Мой VPN",
+      "logoUrl": "",
+      "supportUrl": ""
     }
   },
   "platforms": {
@@ -79,7 +79,7 @@
         "additionalAfterAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/44",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "ru": "ВИДЕО ИНСТРУКЦИЯ"
               }
@@ -125,7 +125,7 @@
         "additionalAfterAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/44",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "en": "VIDEO INSTRUCTION",
                 "fa": "ویدیو راهنما",
@@ -141,7 +141,7 @@
           "description": {
             "en": "If the subscription is not added, you can watch the video instruction using the button below.\n\nIf nothing happens after clicking the button, add the subscription manually:\n\n1. Click the Get Link button in the top right corner of this page\n2. Copy the link\n3. In Happ, go to the Profiles section\n4. Paste the link in the text field\n5. Click the Import button",
             "fa": "اگر اشتراک اضافه نشده است، می‌توانید ویدیو راهنما را با استفاده از دکمه زیر تماشا کنید. اگر پس از کلیک روی دکمه اتفاقی نیفتاد، اشتراک را به صورت دستی اضافه کنید. در گوشه بالا سمت راست این صفحه روی دکمه دریافت لینک کلیک کنید، لینک را کپی کنید. در Happ به بخش پروفایل‌ها بروید و لینک را در فیلد متنی وارد کنید، سپس روی دکمه وارد کردن کلیک کنید.",
-            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](https://cabinet.me0ws.store/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
+            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
           }
         },
         "connectAndUseStep": {
@@ -185,7 +185,7 @@
         "additionalAfterAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/44",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "ru": "ВИДЕО ИНСТРУКЦИЯ"
               }
@@ -268,7 +268,7 @@
         "additionalAfterAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/44",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "en": "VIDEO INSTRUCTION",
                 "fa": "ویدیو راهنما",
@@ -284,7 +284,7 @@
           "description": {
             "en": "If the subscription is not added, you can watch the video instruction using the button below.\n\nIf nothing happens after clicking the button, add the subscription manually:\n\n1. Click the Get Link button in the top right corner of this page\n2. Copy the link\n3. In Happ, go to the Profiles section\n4. Paste the link in the text field\n5. Click the Import button",
             "fa": "اگر اشتراک اضافه نشده است، می‌توانید ویدیو راهنما را با استفاده از دکمه زیر تماشا کنید. اگر پس از کلیک روی دکمه اتفاقی نیفتاد، اشتراک را به صورت دستی اضافه کنید. در گوشه بالا سمت راست این صفحه روی دکمه دریافت لینک کلیک کنید، لینک را کپی کنید. در Happ به بخش پروفایل‌ها بروید و لینک را در فیلد متنی وارد کنید، سپس روی دکمه وارد کردن کلیک کنید.",
-            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](https://cabinet.me0ws.store/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
+            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
           }
         },
         "connectAndUseStep": {
@@ -365,7 +365,7 @@
         "additionalAfterAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/44",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "ru": "ВИДЕО ИНСТРУКЦИЯ"
               }
@@ -411,7 +411,7 @@
         "additionalAfterAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/44",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "en": "VIDEO INSTRUCTION",
                 "fa": "ویدیو راهنما",
@@ -427,7 +427,7 @@
           "description": {
             "en": "If the subscription is not added, you can watch the video instruction using the button below.\n\nIf nothing happens after clicking the button, add the subscription manually:\n\n1. Click the Get Link button in the top right corner of this page\n2. Copy the link\n3. In Happ, go to the Profiles section\n4. Paste the link in the text field\n5. Click the Import button",
             "fa": "اگر اشتراک اضافه نشده است، می‌توانید ویدیو راهنما را با استفاده از دکمه زیر تماشا کنید. اگر پس از کلیک روی دکمه اتفاقی نیفتاد، اشتراک را به صورت دستی اضافه کنید. در گوشه بالا سمت راست این صفحه روی دکمه دریافت لینک کلیک کنید، لینک را کپی کنید. در Happ به بخش پروفایل‌ها بروید و لینک را در فیلد متنی وارد کنید، سپس روی دکمه وارد کردن کلیک کنید.",
-            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](https://cabinet.me0ws.store/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
+            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
           }
         },
         "connectAndUseStep": {
@@ -472,7 +472,7 @@
         "additionalAfterAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/44",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "en": "VIDEO INSTRUCTION",
                 "fa": "ویدیو راهنما",
@@ -488,7 +488,7 @@
           "description": {
             "en": "If the subscription is not added, you can watch the video instruction using the button below.\n\nIf nothing happens after clicking the button, add the subscription manually:\n\n1. Click the Get Link button in the top right corner of this page\n2. Copy the link\n3. In Happ, go to the Profiles section\n4. Paste the link in the text field\n5. Click the Import button",
             "fa": "اگر اشتراک اضافه نشده است، می‌توانید ویدیو راهنما را با استفاده از دکمه زیر تماشا کنید. اگر پس از کلیک روی دکمه اتفاقی نیفتاد، اشتراک را به صورت دستی اضافه کنید. در گوشه بالا سمت راست این صفحه روی دکمه دریافت لینک کلیک کنید، لینک را کپی کنید. در Happ به بخش پروفایل‌ها بروید و لینک را در فیلد متنی وارد کنید، سپس روی دکمه وارد کردن کلیک کنید.",
-            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](https://cabinet.me0ws.store/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
+            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
           }
         },
         "connectAndUseStep": {
@@ -561,7 +561,7 @@
         "additionalAfterAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/44",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "ru": "ВИДЕО ИНСТРУКЦИЯ"
               }
@@ -607,7 +607,7 @@
         "additionalAfterAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/44",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "en": "VIDEO INSTRUCTION",
                 "fa": "ویدیو راهنما",
@@ -623,7 +623,7 @@
           "description": {
             "en": "If the subscription is not added, you can watch the video instruction using the button below.\n\nIf nothing happens after clicking the button, add the subscription manually:\n\n1. Click the Get Link button in the top right corner of this page\n2. Copy the link\n3. In Happ, go to the Profiles section\n4. Paste the link in the text field\n5. Click the Import button",
             "fa": "اگر اشتراک اضافه نشده است، می‌توانید ویدیو راهنما را با استفاده از دکمه زیر تماشا کنید. اگر پس از کلیک روی دکمه اتفاقی نیفتاد، اشتراک را به صورت دستی اضافه کنید. در گوشه بالا سمت راست این صفحه روی دکمه دریافت لینک کلیک کنید، لینک را کپی کنید. در Happ به بخش پروفایل‌ها بروید و لینک را در فیلد متنی وارد کنید، سپس روی دکمه وارد کردن کلیک کنید.",
-            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](https://cabinet.me0ws.store/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
+            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
           }
         },
         "connectAndUseStep": {
@@ -667,11 +667,11 @@
         "additionalBeforeAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/25",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "en": "In Russian",
                 "fa": "به زبان روسی",
-                "ru": "Инструкция от МЯУС VPN"
+                "ru": "Наша инструкция"
               }
             },
             {
@@ -704,7 +704,7 @@
         "additionalAfterAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/44",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "en": "VIDEO INSTRUCTION",
                 "fa": "ویدیو راهنما",
@@ -718,7 +718,7 @@
             "ru": "Если подписка не добавилась"
           },
           "description": {
-            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](https://cabinet.me0ws.store/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
+            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
           }
         },
         "connectAndUseStep": {
@@ -750,9 +750,9 @@
         "additionalBeforeAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/25",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
-                "ru": "Инструкция от МЯУС VPN"
+                "ru": "Наша инструкция"
               }
             },
             {
@@ -777,7 +777,7 @@
         "additionalAfterAddSubscriptionStep": {
           "buttons": [
             {
-              "buttonLink": "https://t.me/VPN_meows_news/44",
+              "buttonLink": "https://t.me/your_channel",
               "buttonText": {
                 "ru": "ВИДЕО ИНСТРУКЦИЯ"
               }
@@ -787,7 +787,7 @@
             "ru": "Если подписка не добавилась"
           },
           "description": {
-            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](https://cabinet.me0ws.store/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
+            "ru": "Если подписка не добавилась, вы можете посмотреть видео инструкцию по кнопке ниже.\n\nЕсли после нажатия на кнопку ничего не произошло, добавьте подписку вручную:\n\n1. На [главной](/cabinet/dashboard) нажмите «Добавить доп. устройство»\n2. Раскройте «Настроить вручную» и скопируйте ссылку\n3. В Happ перейдите в раздел Профили\n4. Вставьте ссылку в текстовое поле\n5. Нажмите на кнопку Импорт"
           }
         },
         "connectAndUseStep": {
