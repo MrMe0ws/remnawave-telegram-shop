@@ -9,6 +9,7 @@ import { shouldShowChannelGate, StatsChannelGateBlock } from '../components/Stat
 import { StatsDelta, StatsKpiCard } from '../components/StatsKpiCard'
 import { StatsMainChart } from '../components/StatsMainChart'
 import { TopReferrersTable } from '../components/TopReferrersTable'
+import { StatsTariffUsers } from '../components/StatsTariffUsers'
 import {
   formatDecimal,
   formatGrowthPct,
@@ -128,6 +129,8 @@ export function StatsUsersTab({
           bonusDaysAll={data.ref_bonus_days_all}
         />
       </div>
+
+      <StatsTariffUsers data={data} timeseries={timeseries} period={period} />
 
       {shouldShowChannelGate(insights?.channel_gate) && <StatsChannelGateBlock gate={insights.channel_gate} />}
     </div>

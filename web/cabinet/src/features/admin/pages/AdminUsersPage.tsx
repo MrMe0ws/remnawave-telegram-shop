@@ -30,10 +30,12 @@ import { cn } from '@/lib/utils'
 import {
   useAdminUsersInfinite,
   useAdminUserSearch,
+  useAdminUserTariffCounts,
   type AdminCustomerDTO,
 } from '../hooks/useAdminUsers'
 import { useAdminTariffList, type AdminTariff } from '../hooks/useAdminTariffs'
 import { resolveTariffLabel } from '../utils/resolveTariffLabel'
+import { buildTariffBuckets, isTariffBucketKey, TARIFF_BUCKET_NONE } from '../utils/tariffBuckets'
 
 /**
  * Подпись колонки со значком.
@@ -281,6 +283,8 @@ const LIST_STATE_KEY = 'admin-users-list-state'
 
 interface ListState {
   scope: Scope
+  /** Графа столбца «Тариф»: '' — все, trial | none | id тарифа. */
+  tariff: string
   q: string
   sort: SortState | null
 }
@@ -292,7 +296,8 @@ function readStoredListState(): ListState | null {
     const parsed = JSON.parse(raw) as Partial<ListState>
     const scope = SCOPES.includes(parsed.scope as Scope) ? (parsed.scope as Scope) : 'all'
     const sort = parseSort(parsed.sort?.key ?? null, parsed.sort?.dir ?? null)
-    return { scope, q: typeof parsed.q === 'string' ? parsed.q : '', sort }
+    const tariff = isTariffBucketKey(parsed.tariff) ? parsed.tariff : ''
+    return { scope, tariff, q: typeof parsed.q === 'string' ? parsed.q : '', sort }
   } catch {
     // Приватный режим или переполненное хранилище — не повод ломать страницу.
     return null
@@ -306,6 +311,8 @@ export default function AdminUsersPage() {
 
   const paramScope = searchParams.get('scope')
   const scope: Scope = SCOPES.includes(paramScope as Scope) ? (paramScope as Scope) : 'all'
+  const paramTariff = searchParams.get('tariff')
+  const tariffFilter = isTariffBucketKey(paramTariff) ? paramTariff : ''
   const urlQuery = searchParams.get('q') ?? ''
   const sortKeyParam = searchParams.get('sort')
   const sortDirParam = searchParams.get('dir')
@@ -321,11 +328,13 @@ export default function AdminUsersPage() {
     (next: Partial<ListState>) => {
       const state: ListState = {
         scope: next.scope ?? scope,
+        tariff: next.tariff ?? tariffFilter,
         q: next.q ?? urlQuery,
         sort: next.sort === undefined ? sort : next.sort,
       }
       const params: Record<string, string> = {}
       if (state.scope !== 'all') params.scope = state.scope
+      if (state.tariff) params.tariff = state.tariff
       if (state.q.trim()) params.q = state.q
       if (state.sort) {
         params.sort = state.sort.key
@@ -338,14 +347,14 @@ export default function AdminUsersPage() {
         /* ignore */
       }
     },
-    [scope, setSearchParams, sort, urlQuery],
+    [scope, setSearchParams, sort, tariffFilter, urlQuery],
   )
 
   // Возврат по крошкам или через меню: адрес чистый, восстанавливаем из памяти.
   useEffect(() => {
     if (searchParams.toString() !== '') return
     const stored = readStoredListState()
-    if (!stored || (stored.scope === 'all' && !stored.q && !stored.sort)) return
+    if (!stored || (stored.scope === 'all' && !stored.tariff && !stored.q && !stored.sort)) return
     setSearchQuery(stored.q)
     setDebouncedSearch(stored.q)
     applyListState(stored)
@@ -362,11 +371,44 @@ export default function AdminUsersPage() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const isSearching = debouncedSearch.trim().length > 0
   const activeSortId = sheetSortId(sort)
-  const filtersCount = (scope !== 'all' ? 1 : 0) + (activeSortId !== 'def' ? 1 : 0)
+  const filtersCount = (scope !== 'all' ? 1 : 0) + (tariffFilter ? 1 : 0) + (activeSortId !== 'def' ? 1 : 0)
 
-  const listQuery = useAdminUsersInfinite({ scope, limit: PAGE_LIMIT, sort: sort?.key, dir: sort?.dir })
+  const listQuery = useAdminUsersInfinite({
+    scope,
+    tariff: tariffFilter || undefined,
+    limit: PAGE_LIMIT,
+    sort: sort?.key,
+    dir: sort?.dir,
+  })
   const searchResult = useAdminUserSearch(debouncedSearch)
   const { data: tariffs } = useAdminTariffList()
+
+  // Фильтр по тарифу нужен, только когда тарифы заведены: иначе в столбце лишь «Триал» и прочерк.
+  const hasTariffs = (tariffs?.length ?? 0) > 0
+  const tariffCounts = useAdminUserTariffCounts(scope, hasTariffs)
+  const tariffBuckets = useMemo(
+    () =>
+      buildTariffBuckets(tariffs, {
+        trial: t('admin.users.statusTrial'),
+        none: t('admin.users.tariffNone'),
+      }),
+    [tariffs, t],
+  )
+  const tariffOptions = useMemo(() => {
+    const counts = tariffCounts.data?.counts
+    return [
+      { value: '', label: t('admin.users.tariffAll'), count: tariffCounts.data?.total },
+      ...tariffBuckets.map((b, i) => ({
+        value: b.key,
+        label: b.label,
+        color: b.color,
+        count: counts ? (counts[b.key] ?? 0) : undefined,
+        dividerBefore: i === 0 || b.key === TARIFF_BUCKET_NONE,
+        muted: b.key === TARIFF_BUCKET_NONE,
+      })),
+    ]
+  }, [tariffBuckets, tariffCounts.data, t])
+  const tariffFilterLabel = tariffBuckets.find((b) => b.key === tariffFilter)?.label
 
   const debounceRef = useMemo(() => ({ timer: null as ReturnType<typeof setTimeout> | null }), [])
 
@@ -454,6 +496,16 @@ export default function AdminUsersPage() {
                 <X className="size-3.5" aria-hidden />
               </button>
             )}
+            {tariffFilter && (
+              <button
+                type="button"
+                onClick={() => applyListState({ tariff: '' })}
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-primary/45 bg-primary/10 pl-3 pr-1.5 text-xs font-medium text-primary"
+              >
+                {tariffFilterLabel ?? t('admin.users.tariff')}
+                <X className="size-3.5" aria-hidden />
+              </button>
+            )}
             {activeSortId !== 'def' && (
               <button
                 type="button"
@@ -478,7 +530,7 @@ export default function AdminUsersPage() {
                 variant="outline"
                 className="flex-1"
                 disabled={filtersCount === 0}
-                onClick={() => applyListState({ scope: 'all', sort: null })}
+                onClick={() => applyListState({ scope: 'all', tariff: '', sort: null })}
               >
                 {t('admin.users.reset')}
               </Button>
@@ -509,6 +561,27 @@ export default function AdminUsersPage() {
               {t(SCOPE_LABEL_KEYS[s])}
             </AdminFilterMenuItem>
           ))}
+          {hasTariffs && (
+            <>
+              <AdminFilterMenuDivider />
+              <AdminFilterMenuTitle>{t('admin.users.tariff')}</AdminFilterMenuTitle>
+              {tariffOptions.map((o) => (
+                <AdminFilterMenuItem
+                  key={o.value || 'all'}
+                  active={tariffFilter === o.value}
+                  count={o.count}
+                  onClick={() => applyListState({ tariff: o.value })}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {'color' in o && o.color && (
+                      <span className="size-2 shrink-0 rounded-full" style={{ background: o.color }} aria-hidden />
+                    )}
+                    {o.label}
+                  </span>
+                </AdminFilterMenuItem>
+              ))}
+            </>
+          )}
         </AdminModal>
 
         {/* Table */}
@@ -569,7 +642,24 @@ export default function AdminUsersPage() {
                       >
                         <HeadCell icon={CircleDot} label={t('admin.users.status')} />
                       </SortableTh>
-                      <SortableTh sortKey="tariff" sort={sort} onSort={onSort} disabled={isSearching} className="hidden md:table-cell">
+                      <SortableTh
+                        sortKey="tariff"
+                        sort={sort}
+                        onSort={onSort}
+                        disabled={isSearching}
+                        className="hidden md:table-cell"
+                        filter={
+                          hasTariffs ? (
+                            <HeaderFilter
+                              value={tariffFilter}
+                              options={tariffOptions}
+                              onChange={(v) => applyListState({ tariff: v })}
+                              ariaLabel={t('admin.users.tariff')}
+                              numberLocale="ru-RU"
+                            />
+                          ) : undefined
+                        }
+                      >
                         <HeadCell icon={Zap} label={t('admin.users.tariff')} />
                       </SortableTh>
                     </tr>
@@ -596,7 +686,7 @@ export default function AdminUsersPage() {
               hasMore={Boolean(listQuery.hasNextPage)}
               loading={listQuery.isFetchingNextPage}
               onLoadMore={() => void listQuery.fetchNextPage()}
-              resetKey={`${scope}|${sort?.key ?? ''}|${sort?.dir ?? ''}`}
+              resetKey={`${scope}|${tariffFilter}|${sort?.key ?? ''}|${sort?.dir ?? ''}`}
             />
           )}
         </Card>

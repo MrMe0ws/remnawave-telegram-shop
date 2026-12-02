@@ -1620,6 +1620,16 @@ func registerAPIRoutes(
 			),
 		}),
 	)
+	api.Handle("/cabinet/api/admin/users/tariff-counts",
+		methodRouter(map[string]http.Handler{
+			http.MethodGet: middleware.Chain(
+				http.HandlerFunc(adminUsers.TariffCounts),
+				middleware.RequireAuth(jwtIssuer),
+				middleware.RequireAdmin(adminChecker),
+				middleware.RateLimit(adminAcctLim, accountKey("admin_users")),
+			),
+		}),
+	)
 	api.Handle("/cabinet/api/admin/users/",
 		middleware.Chain(
 			http.HandlerFunc(adminUsers.HandleByID),

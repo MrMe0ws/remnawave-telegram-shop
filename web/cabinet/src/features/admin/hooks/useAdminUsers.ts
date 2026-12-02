@@ -41,13 +41,24 @@ export function useAdminUsers(params: { scope: string; page: number; limit: numb
  * Обновление при возврате на вкладку выключено: оно перезапрашивало бы разом
  * все уже открытые страницы.
  */
-export function useAdminUsersInfinite(params: { scope: string; limit: number; sort?: string; dir?: string }) {
+export function useAdminUsersInfinite(params: { scope: string; tariff?: string; limit: number; sort?: string; dir?: string }) {
   return useInfiniteQuery({
-    queryKey: ['admin-users', 'infinite', params.scope, params.limit, params.sort ?? '', params.dir ?? ''],
+    queryKey: ['admin-users', 'infinite', params.scope, params.tariff ?? '', params.limit, params.sort ?? '', params.dir ?? ''],
     initialPageParam: 1,
     queryFn: ({ pageParam }) => api.adminUsers({ ...params, page: pageParam }),
     getNextPageParam: (last, all) => (all.length * params.limit < last.total ? all.length + 1 : undefined),
     staleTime: 15_000,
+    refetchOnWindowFocus: false,
+  })
+}
+
+/** Счётчики графы «Тариф» при фильтре статуса — для списка фильтра и статистики. */
+export function useAdminUserTariffCounts(scope: string, enabled = true) {
+  return useQuery({
+    queryKey: ['admin-users', 'tariff-counts', scope],
+    queryFn: () => api.adminUserTariffCounts(scope),
+    enabled,
+    staleTime: 30_000,
     refetchOnWindowFocus: false,
   })
 }

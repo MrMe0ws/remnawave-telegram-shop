@@ -8,6 +8,7 @@ import (
 	"remnawave-tg-shop-bot/internal/adminevents"
 	"remnawave-tg-shop-bot/internal/config"
 	"remnawave-tg-shop-bot/utils"
+	"strconv"
 	"strings"
 	"time"
 
@@ -1189,12 +1190,68 @@ func customerListWhere(scope CustomerListScope) sq.Sqlizer {
 	case CustomerListScopeExpiringSoon:
 		return sq.Expr("(customer.expire_at IS NOT NULL AND customer.expire_at > NOW() AND customer.expire_at <= NOW() + INTERVAL '7 days')")
 	case CustomerListScopeTrial:
-		return sq.Expr(`(customer.expire_at IS NOT NULL AND customer.expire_at > NOW() AND customer.subscription_link IS NOT NULL AND TRIM(customer.subscription_link) <> '' AND NOT EXISTS (SELECT 1 FROM purchase p WHERE p.customer_id = customer.id AND p.status = 'paid' AND p.month > 0))`)
+		return sq.Expr(sqlCustomerIsTrial)
 	case CustomerListScopeActive:
 		return sq.Expr(`(customer.subscription_link IS NOT NULL AND TRIM(customer.subscription_link) <> '' AND customer.expire_at IS NOT NULL AND customer.expire_at > NOW())`)
 	default:
 		return nil
 	}
+}
+
+// sqlCustomerIsTrial — клиент на пробном: подписка действует, ссылка выдана, оплат подписки не было.
+// Это же условие у фильтра «Триалы» и у слова «Триал» в столбце «Тариф» админки.
+const sqlCustomerIsTrial = `(customer.expire_at IS NOT NULL AND customer.expire_at > NOW() AND customer.subscription_link IS NOT NULL AND TRIM(customer.subscription_link) <> '' AND NOT EXISTS (SELECT 1 FROM purchase p WHERE p.customer_id = customer.id AND p.status = 'paid' AND p.month > 0))`
+
+// Особые значения фильтра по тарифу. Иначе фильтр — id тарифа.
+const (
+	CustomerTariffFilterTrial = "trial" // на пробном (в столбце «Триал»), какой бы тариф ни стоял
+	CustomerTariffFilterNone  = "none"  // не на пробном и без тарифа
+)
+
+// CustomerTariffBucketExpr — в какую графу столбца «Тариф» попадает клиент:
+// 'trial', 'none' или id тарифа текстом. По нему считаются счётчики фильтра и статистика.
+const CustomerTariffBucketExpr = `CASE WHEN ` + sqlCustomerIsTrial + ` THEN 'trial' WHEN customer.current_tariff_id IS NULL THEN 'none' ELSE customer.current_tariff_id::text END`
+
+// ErrBadTariffFilter — в фильтре по тарифу не trial/none и не id.
+var ErrBadTariffFilter = errors.New("bad tariff filter")
+
+// customerTariffWhere — условие фильтра по тарифу. Пустое значение — без фильтра,
+// непонятное — ошибка, чтобы опечатка в ссылке не показывала всех подряд.
+func customerTariffWhere(tariff string) (sq.Sqlizer, error) {
+	tariff = strings.TrimSpace(tariff)
+	switch tariff {
+	case "":
+		return nil, nil
+	case CustomerTariffFilterTrial:
+		return sq.Expr(sqlCustomerIsTrial), nil
+	case CustomerTariffFilterNone:
+		return sq.Expr("(NOT " + sqlCustomerIsTrial + " AND customer.current_tariff_id IS NULL)"), nil
+	}
+	id, err := strconv.ParseInt(tariff, 10, 64)
+	if err != nil || id <= 0 {
+		return nil, fmt.Errorf("%w: %q", ErrBadTariffFilter, tariff)
+	}
+	return sq.Expr("(NOT "+sqlCustomerIsTrial+" AND customer.current_tariff_id = ?)", id), nil
+}
+
+// CustomerListFilter — фильтры админского списка клиентов: статус и тариф.
+type CustomerListFilter struct {
+	Scope  CustomerListScope
+	Tariff string // "", CustomerTariffFilterTrial, CustomerTariffFilterNone или id тарифа
+}
+
+func (f CustomerListFilter) apply(b sq.SelectBuilder) (sq.SelectBuilder, error) {
+	if w := customerListWhere(f.Scope); w != nil {
+		b = b.Where(w)
+	}
+	tw, err := customerTariffWhere(f.Tariff)
+	if err != nil {
+		return b, err
+	}
+	if tw != nil {
+		b = b.Where(tw)
+	}
+	return b, nil
 }
 
 func customerListOrder(scope CustomerListScope) string {
@@ -1214,11 +1271,16 @@ func customerListOrder(scope CustomerListScope) string {
 
 // CountByListScope возвращает число строк для списка с фильтром.
 func (cr *CustomerRepository) CountByListScope(ctx context.Context, scope CustomerListScope) (int64, error) {
-	buildSelect := sq.Select("COUNT(*)").
+	return cr.CountByListFilter(ctx, CustomerListFilter{Scope: scope})
+}
+
+// CountByListFilter — CountByListScope с фильтром по тарифу.
+func (cr *CustomerRepository) CountByListFilter(ctx context.Context, f CustomerListFilter) (int64, error) {
+	buildSelect, err := f.apply(sq.Select("COUNT(*)").
 		From("customer").
-		PlaceholderFormat(sq.Dollar)
-	if w := customerListWhere(scope); w != nil {
-		buildSelect = buildSelect.Where(w)
+		PlaceholderFormat(sq.Dollar))
+	if err != nil {
+		return 0, err
 	}
 	sqlStr, args, err := buildSelect.ToSql()
 	if err != nil {
@@ -1227,6 +1289,37 @@ func (cr *CustomerRepository) CountByListScope(ctx context.Context, scope Custom
 	var n int64
 	err = cr.pool.QueryRow(ctx, sqlStr, args...).Scan(&n)
 	return n, err
+}
+
+// CountByTariffBucket — сколько клиентов в каждой графе столбца «Тариф» (ключи как у
+// CustomerTariffBucketExpr) среди отобранных фильтром статуса.
+func (cr *CustomerRepository) CountByTariffBucket(ctx context.Context, scope CustomerListScope) (map[string]int64, error) {
+	buildSelect := sq.Select(CustomerTariffBucketExpr+" AS bucket", "COUNT(*)").
+		From("customer").
+		GroupBy("bucket").
+		PlaceholderFormat(sq.Dollar)
+	if w := customerListWhere(scope); w != nil {
+		buildSelect = buildSelect.Where(w)
+	}
+	sqlStr, args, err := buildSelect.ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("build tariff bucket count: %w", err)
+	}
+	rows, err := cr.pool.Query(ctx, sqlStr, args...)
+	if err != nil {
+		return nil, fmt.Errorf("tariff bucket count: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var k string
+		var n int64
+		if err := rows.Scan(&k, &n); err != nil {
+			return nil, err
+		}
+		out[k] = n
+	}
+	return out, rows.Err()
 }
 
 // customerSortExprs — допустимые колонки сортировки админского списка (ключ приходит из запроса).
@@ -1266,14 +1359,19 @@ func (cr *CustomerRepository) ListPaged(ctx context.Context, scope CustomerListS
 
 // ListPagedSorted — ListPaged с сортировкой по колонке таблицы (sortKey из customerSortExprs).
 func (cr *CustomerRepository) ListPagedSorted(ctx context.Context, scope CustomerListScope, offset, limit int, sortKey string, desc bool) ([]Customer, error) {
-	buildSelect := sq.Select(customerSelectColumns).
+	return cr.ListPagedFiltered(ctx, CustomerListFilter{Scope: scope}, offset, limit, sortKey, desc)
+}
+
+// ListPagedFiltered — ListPagedSorted с фильтром по тарифу.
+func (cr *CustomerRepository) ListPagedFiltered(ctx context.Context, f CustomerListFilter, offset, limit int, sortKey string, desc bool) ([]Customer, error) {
+	buildSelect, err := f.apply(sq.Select(customerSelectColumns).
 		From("customer").
 		PlaceholderFormat(sq.Dollar).
-		OrderBy(customerOrderBy(scope, sortKey, desc)).
+		OrderBy(customerOrderBy(f.Scope, sortKey, desc)).
 		Limit(uint64(limit)).
-		Offset(uint64(offset))
-	if w := customerListWhere(scope); w != nil {
-		buildSelect = buildSelect.Where(w)
+		Offset(uint64(offset)))
+	if err != nil {
+		return nil, err
 	}
 	sqlStr, args, err := buildSelect.ToSql()
 	if err != nil {

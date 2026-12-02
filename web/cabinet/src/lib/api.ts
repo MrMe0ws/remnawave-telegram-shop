@@ -1939,9 +1939,10 @@ export const api = {
   adminLoyaltyStats: () => request<AdminLoyaltyStatsDTO>('GET', '/admin/stats/loyalty'),
   adminPromoStats: () => request<AdminPromoStatsDTO>('GET', '/admin/stats/promos'),
 
-  adminUsers: (params?: { scope?: string; page?: number; limit?: number; sort?: string; dir?: string }) => {
+  adminUsers: (params?: { scope?: string; tariff?: string; page?: number; limit?: number; sort?: string; dir?: string }) => {
     const q = new URLSearchParams()
     q.set('scope', params?.scope ?? 'all')
+    if (params?.tariff) q.set('tariff', params.tariff)
     if (params?.sort) q.set('sort', params.sort)
     if (q.has('sort') && params?.dir) q.set('dir', params.dir)
     if (params?.page != null) q.set('page', String(params.page))
@@ -1949,6 +1950,12 @@ export const api = {
     const suffix = q.toString() ? `?${q.toString()}` : ''
     return request<AdminUsersListDTO>('GET', `/admin/users${suffix}`)
   },
+  /** Сколько людей в каждой графе столбца «Тариф»: ключ trial | none | id тарифа. */
+  adminUserTariffCounts: (scope: string) =>
+    request<{ counts: Record<string, number>; total: number }>(
+      'GET',
+      `/admin/users/tariff-counts?scope=${encodeURIComponent(scope)}`,
+    ),
   adminUserSearch: (query: string) =>
     request<{ items: AdminCustomerDTO[] }>('GET', `/admin/users/search?q=${encodeURIComponent(query)}`),
   adminUser: (id: number) =>

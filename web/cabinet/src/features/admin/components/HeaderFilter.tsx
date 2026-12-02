@@ -7,6 +7,14 @@ import { cn } from '@/lib/utils'
 export interface HeaderFilterOption<T extends string> {
   value: T
   label: string
+  /** Число справа — сколько строк попадёт под фильтр. */
+  count?: number
+  /** Цветная точка перед названием. */
+  color?: string
+  /** Черта над пунктом — отделить «Все» или особый пункт от остальных. */
+  dividerBefore?: boolean
+  /** Приглушённое название (особые пункты вроде «Без тарифа»). */
+  muted?: boolean
 }
 
 const LIST_GAP_PX = 6
@@ -27,11 +35,13 @@ export function HeaderFilter<T extends string>({
   options,
   onChange,
   ariaLabel,
+  numberLocale,
 }: {
   value: T
   options: HeaderFilterOption<T>[]
   onChange: (value: T) => void
   ariaLabel: string
+  numberLocale?: string
 }) {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
@@ -49,13 +59,18 @@ export function HeaderFilter<T extends string>({
     const place = () => {
       const rect = btnRef.current?.getBoundingClientRect()
       if (!rect) return
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - LIST_MIN_WIDTH_PX - 8))
+      // Со счётчиками список шире минимума — прижимаем к краю окна по настоящей ширине.
+      const width = listRef.current?.offsetWidth ?? LIST_MIN_WIDTH_PX
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
       setPos({ left, top: rect.bottom + LIST_GAP_PX })
     }
     place()
+    // Первый раз ширина ещё неизвестна (список не нарисован) — перемеряем следующим кадром.
+    const raf = requestAnimationFrame(place)
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
     return () => {
+      cancelAnimationFrame(raf)
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
@@ -114,6 +129,7 @@ export function HeaderFilter<T extends string>({
               const isSel = opt.value === value
               return (
                 <li key={opt.value} role="option" aria-selected={isSel}>
+                  {opt.dividerBefore && <div className="mx-2 my-1 h-px bg-border/70" aria-hidden />}
                   <button
                     type="button"
                     onClick={() => {
@@ -125,8 +141,25 @@ export function HeaderFilter<T extends string>({
                       isSel && 'bg-primary/10 text-primary',
                     )}
                   >
-                    <span className="truncate">{opt.label}</span>
-                    {isSel && <Check className="size-4 shrink-0" />}
+                    <span className={cn('flex min-w-0 items-center gap-2', opt.muted && !isSel && 'text-muted-foreground')}>
+                      {opt.color && (
+                        <span className="size-2 shrink-0 rounded-full" style={{ background: opt.color }} aria-hidden />
+                      )}
+                      <span className="truncate">{opt.label}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {opt.count != null && (
+                        <span
+                          className={cn(
+                            'text-xs font-normal tabular-nums',
+                            isSel ? 'text-primary/80' : 'text-muted-foreground',
+                          )}
+                        >
+                          {opt.count.toLocaleString(numberLocale)}
+                        </span>
+                      )}
+                      {isSel && <Check className="size-4 shrink-0" />}
+                    </span>
                   </button>
                 </li>
               )

@@ -317,7 +317,26 @@ type adminUsersListResp struct {
 	Limit int                `json:"limit"`
 }
 
-// List — GET /cabinet/api/admin/users?scope=all|active|inactive|expiring|trial&sort=&dir=&page=1&limit=20.
+// parseAdminUsersScope — фильтр статуса из ?scope= (неизвестное — «Все»).
+func parseAdminUsersScope(v string) database.CustomerListScope {
+	switch v {
+	case "active":
+		return database.CustomerListScopeActive
+	case "inactive":
+		return database.CustomerListScopeInactive
+	case "expiring":
+		return database.CustomerListScopeExpiringSoon
+	case "expired":
+		return database.CustomerListScopeExpired
+	case "trial", "trials":
+		return database.CustomerListScopeTrial
+	default:
+		return database.CustomerListScopeAll
+	}
+}
+
+// List — GET /cabinet/api/admin/users?scope=all|active|inactive|expiring|trial&tariff=&sort=&dir=&page=1&limit=20.
+// tariff: trial|none|<id тарифа> — то, что написано в столбце «Тариф».
 // sort: id|telegram_id|username|expire_at|status|tariff (иное — порядок вкладки), dir: asc|desc.
 func (h *AdminUsersHandler) List(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -326,21 +345,9 @@ func (h *AdminUsersHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := r.URL.Query()
-
-	var scope database.CustomerListScope
-	switch q.Get("scope") {
-	case "active":
-		scope = database.CustomerListScopeActive
-	case "inactive":
-		scope = database.CustomerListScopeInactive
-	case "expiring":
-		scope = database.CustomerListScopeExpiringSoon
-	case "expired":
-		scope = database.CustomerListScopeExpired
-	case "trial", "trials":
-		scope = database.CustomerListScopeTrial
-	default:
-		scope = database.CustomerListScopeAll
+	filter := database.CustomerListFilter{
+		Scope:  parseAdminUsersScope(q.Get("scope")),
+		Tariff: strings.TrimSpace(q.Get("tariff")),
 	}
 
 	page, _ := strconv.Atoi(q.Get("page"))
@@ -357,8 +364,12 @@ func (h *AdminUsersHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 
-	total, err := h.customers.CountByListScope(ctx, scope)
+	total, err := h.customers.CountByListFilter(ctx, filter)
 	if err != nil {
+		if errors.Is(err, database.ErrBadTariffFilter) {
+			http.Error(w, "bad tariff", http.StatusBadRequest)
+			return
+		}
 		slog.Error("admin users: count failed", "error", err.Error())
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -367,7 +378,7 @@ func (h *AdminUsersHandler) List(w http.ResponseWriter, r *http.Request) {
 	offset := (page - 1) * limit
 	sortKey := strings.TrimSpace(q.Get("sort"))
 	sortDesc := strings.EqualFold(strings.TrimSpace(q.Get("dir")), "desc")
-	items, err := h.customers.ListPagedSorted(ctx, scope, offset, limit, sortKey, sortDesc)
+	items, err := h.customers.ListPagedFiltered(ctx, filter, offset, limit, sortKey, sortDesc)
 	if err != nil {
 		slog.Error("admin users: list failed", "error", err.Error())
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -386,6 +397,35 @@ func (h *AdminUsersHandler) List(w http.ResponseWriter, r *http.Request) {
 		Page:  page,
 		Limit: limit,
 	})
+}
+
+// --- Tariff counts ----------------------------------------------------------
+
+type adminUsersTariffCountsResp struct {
+	// Ключ — как у фильтра ?tariff=: "trial", "none" или id тарифа текстом.
+	Counts map[string]int64 `json:"counts"`
+	Total  int64            `json:"total"`
+}
+
+// TariffCounts — GET /cabinet/api/admin/users/tariff-counts?scope=…
+// Сколько людей в каждой графе столбца «Тариф» при выбранном фильтре статуса:
+// числа в списке фильтра по тарифу и блок «Кто на каком тарифе» в статистике.
+func (h *AdminUsersHandler) TariffCounts(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	counts, err := h.customers.CountByTariffBucket(r.Context(), parseAdminUsersScope(r.URL.Query().Get("scope")))
+	if err != nil {
+		slog.Error("admin users: tariff counts failed", "error", err.Error())
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	var total int64
+	for _, n := range counts {
+		total += n
+	}
+	writeJSON(w, http.StatusOK, adminUsersTariffCountsResp{Counts: counts, Total: total})
 }
 
 // --- Search -----------------------------------------------------------------
