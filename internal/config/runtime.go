@@ -20,6 +20,10 @@ func init() {
 	runtimeOverrideSet = make(map[string]struct{})
 }
 
+// OnboardingKeyPrefix — служебные записи «Первых шагов» админки в
+// bot_runtime_settings. Это не настройки бота, и в .env у них пары нет.
+const OnboardingKeyPrefix = "admin_onboarding_"
+
 // EffectiveEnv — значение env с учётом runtime overrides из админки.
 func EffectiveEnv(key string) string {
 	confMu.RLock()
@@ -51,6 +55,11 @@ func LoadRuntimeOverrides(overrides map[string]string) error {
 	for key, value := range overrides {
 		field, ok := byKey[key]
 		if !ok {
+			// Свои служебные записи админки (отметки «Первых шагов») — не
+			// настройки бота: пропускаем молча, без предупреждения на каждом старте.
+			if strings.HasPrefix(key, OnboardingKeyPrefix) {
+				continue
+			}
 			slog.Warn("runtime settings: unknown key in DB, skipped", "key", key)
 			continue
 		}

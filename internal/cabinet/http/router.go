@@ -469,11 +469,13 @@ func Mount(ctx context.Context, mux *http.ServeMux, pool *pgxpool.Pool, paymentS
 	adminMonitoring := handlers.NewAdminMonitoring(pool)
 	adminOverviewHandler.SetIncidents(adminMonitoring.Incidents)
 	adminAttentionDismissed := handlers.NewAdminAttentionDismissed(pool)
+	adminOnboarding := handlers.NewAdminOnboarding(pool, runtimeSettingsRepo, tariffRepo, adminOverviewHandler.PanelReachable)
 	for route, handler := range map[string]http.HandlerFunc{
 		"/cabinet/api/admin/monitoring/events":   adminMonitoring.Events,
 		"/cabinet/api/admin/monitoring/summary":  adminMonitoring.Summary,
 		"/cabinet/api/admin/attention":           adminMonitoring.Attention,
 		"/cabinet/api/admin/attention/dismissed": adminAttentionDismissed.Handle,
+		"/cabinet/api/admin/onboarding":          adminOnboarding.Handle,
 		"/cabinet/api/admin/alerts/test":         adminAlerts.Test,
 		"/cabinet/api/admin/status/targets":      adminStatusTargets.Handle,
 		"/cabinet/api/admin/status/probe":        adminStatusTargets.Probe,

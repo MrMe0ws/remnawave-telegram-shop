@@ -1437,6 +1437,222 @@
       "dismiss": "Dismiss"
     },
     "admin": {
+      "onboarding": {
+        "title": "First steps",
+        "nav": "First steps",
+        "later": "later",
+        "leftCount_one": "{{count}} step left before the bot can take payments. Checks appear by themselves once a step is done.",
+        "leftCount_other": "{{count}} steps left before the bot can take payments. Checks appear by themselves once a step is done.",
+        "done": "Done",
+        "next": "Next: {{step}}",
+        "continue": "Continue",
+        "collapse": "Collapse “First steps”",
+        "expand": "Expand “First steps”",
+        "guidePrefix": "More —",
+        "guide": "“Launching the shop” guide",
+        "hide": "Hide, I'll figure it out",
+        "error": "Could not save. Please try again.",
+        "allDoneTitle": "The shop is ready",
+        "allDoneText": "All 5 steps are done. Next up: promo codes, broadcasts, loyalty program.",
+        "allDoneHide": "Dismiss",
+        "nextSteps": {
+          "title": "Your shop accepts payments",
+          "subtitle": "Worth setting up next — optional, but saves surprises. {{done}} of {{total}} done.",
+          "setup": "Set up",
+          "skip": "Not needed",
+          "unskip": "Bring back",
+          "hide": "Hide recommendations",
+          "collapse": "Collapse recommendations",
+          "expand": "Expand recommendations",
+          "allDoneTitle": "All set",
+          "allDoneText": "The essentials and recommendations are done. The rest is in the “?” hints of each section.",
+          "items": {
+            "status": {
+              "title": "Watch node availability",
+              "done": "Server status is set up",
+              "desc": "The bot checks servers from Russia and abroad and looks them up in the RKN registry. If a node gets blocked or goes down, you know before customers do."
+            },
+            "alerts": {
+              "title": "Choose where alerts go",
+              "done": "Alerts are set up",
+              "desc": "Right now outages, payments and reviews come to your DMs. You can send them to a group with topics: payments in one, alerts in another."
+            },
+            "moynalog": {
+              "title": "Connect Moy Nalog receipts",
+              "done": "Moy Nalog receipts are on",
+              "desc": "For self-employed sellers: the bot issues a receipt for every payment. Login and password go in .env, the switch is here."
+            },
+            "links": {
+              "title": "Add the offer and privacy policy",
+              "done": "Offer and policy added",
+              "desc": "The links show up in the bot and the cabinet. Payment providers such as YooKassa ask for them when you connect."
+            },
+            "backup": {
+              "title": "Set up backups",
+              "done": "Backups are set up",
+              "desc": "The bot does not make backups itself. We recommend a script that saves both the panel and the bot database.",
+              "btn": "Instructions",
+              "mark": "Already set up"
+            }
+          }
+        },
+        "steps": {
+          "panel": {
+            "done": "Remnawave panel connected",
+            "todo": "Connect the Remnawave panel",
+            "desc": "The bot cannot reach the panel. Check REMNAWAVE_URL and REMNAWAVE_TOKEN in .env and restart the bot.",
+            "short": "connect the Remnawave panel"
+          },
+          "tariff": {
+            "done": "Plan is ready",
+            "noneTitle": "Create a plan",
+            "noneDesc": "With no plans the bot tells customers “Purchase is unavailable”. The starter “Standard” plan is one click away; prices can be changed later.",
+            "noneBtn": "Create starter plan",
+            "noneShort": "create a plan",
+            "autoTitle": "Check the “Standard” plan prices",
+            "autoDesc": "It was created automatically with prices {{prices}} ₽ for 1 / 3 / 6 / 12 months. Change them or just save if they fit.",
+            "autoBtn": "Open plan",
+            "autoShort": "check the “Standard” plan prices"
+          },
+          "payment": {
+            "done": "Payment method enabled",
+            "todo": "Enable a payment method",
+            "desc": "Any will do: YooKassa, CryptoBot, cisPay… or Telegram Stars — no keys needed, just switch it on.",
+            "btn": "Set up payments",
+            "short": "enable a payment method"
+          },
+          "trial": {
+            "done": "Trial decision made",
+            "todo": "Decide on the free trial",
+            "on": "Every new customer now gets <b>{{period}}</b> for free. Keep it, change it or turn it off.",
+            "periodGb": "{{days}} days and {{gb}} GB",
+            "periodUnlimited": "{{days}} days with unlimited traffic",
+            "off": "There is no free trial now: new customers go straight to payment. Keep it or turn the trial on.",
+            "keep": "Keep as is",
+            "configure": "Configure",
+            "short": "decide on the free trial"
+          },
+          "test": {
+            "done": "Test purchase went through",
+            "todo": "Test a purchase yourself",
+            "desc": "Buy the cheapest plan from your own account: you will see the customer's path and make sure payments arrive.",
+            "btn": "How to test",
+            "how": "Open the bot or the cabinet from your Telegram account, tap “Buy” and pay for the cheapest plan. The check appears by itself once the payment goes through.",
+            "openShop": "Open plans as a customer",
+            "short": "test a purchase yourself"
+          }
+        }
+      },
+      "help": {
+        "button": "Section help",
+        "title": "How this section works",
+        "need": "needed for launch",
+        "later": "can wait at the start",
+        "docs": "Read the docs",
+        "sections": {
+          "monitoring": {
+            "text": "A live feed of shop events: payments, sign-ups, subscriptions, promo codes, support and nodes. On top: what needs attention — a node down, the panel unreachable, unanswered tickets.",
+            "points": [
+              "Works right away, nothing to set up.",
+              "Each customer in the feed has a History with all their actions in order.",
+              "Logging bot button presses is turned on in Bot settings → Notifications → Monitoring."
+            ]
+          },
+          "stats": {
+            "text": "How sales go over a period: revenue, the funnel from sign-up to payment, payment methods, plans, referrals and promo codes.",
+            "points": [
+              "Fills itself as you sell, nothing to set up."
+            ]
+          },
+          "nodes": {
+            "text": "Remnawave panel nodes: who is online, users per node, memory, load, traffic and domain certificates.",
+            "points": [
+              "Nodes are created in the panel itself; here you see their state and order.",
+              "Add a node to Server status to get badges: reachable from Russia and abroad, and whether its address is in the RKN registry.",
+              "Domain certificates are checked every 6 hours; you get an alert before they expire."
+            ]
+          },
+          "users": {
+            "text": "All bot and cabinet customers: subscription, plan, traffic, payments and referrals.",
+            "points": [
+              "From a customer card you can extend a subscription, change the plan, reset traffic or disable access."
+            ]
+          },
+          "payments": {
+            "text": "All invoices: successful, pending and cancelled. See whether a payment went through and via which provider.",
+            "points": [
+              "Your own test purchase shows up here too.",
+              "The list can be exported to a file."
+            ]
+          },
+          "reviews": {
+            "text": "Customer reviews. Published ones appear on the cabinet reviews page and on the landing page.",
+            "points": [
+              "Off by default: turn it on in Bot settings → Cabinet → Reviews.",
+              "The same place sets who can write reviews and whether they are moderated."
+            ]
+          },
+          "promos": {
+            "text": "Promo codes for a discount, subscription days, a free trial or an extra device. Limit them by plan, date and number of activations.",
+            "points": [
+              "Useful once the first customers arrive."
+            ]
+          },
+          "broadcast": {
+            "text": "Send messages to customers in Telegram and in the cabinet: to everyone, by plan or by subscription status.",
+            "points": [
+              "Before sending you see how many people will get it.",
+              "The “Test broadcast” audience lets you send it to yourself first."
+            ]
+          },
+          "loyalty": {
+            "text": "Loyalty program: customers earn XP for payments and get a permanent discount by level.",
+            "points": [
+              "Off by default, turned on right on this page."
+            ]
+          },
+          "partners": {
+            "text": "Partner program: partners bring customers and earn a share of their payments.",
+            "points": [
+              "Here are partnership applications, partner terms and payouts."
+            ]
+          },
+          "tariffs": {
+            "text": "What the bot sells and for how much: plans, prices for 1 / 3 / 6 / 12 months, device and traffic limits, servers. The Sales terms tab holds the free trial, devices, traffic and the Stars rate.",
+            "points": [
+              "Without an active plan nobody can buy a subscription.",
+              "Customers get a plan's new server set on renewal — or at once with “Update servers for subscribers”."
+            ]
+          },
+          "settings": {
+            "text": "Bot settings without editing .env: payment methods, referrals, reviews, cabinet and landing look, notifications.",
+            "points": [
+              "For launch open Payments → Payment methods and enable at least one.",
+              "Changes apply without a restart."
+            ]
+          },
+          "status": {
+            "text": "Checks your servers from Russia and from abroad: whether a server works, opens on Russian ISPs and mobile carriers, and whether its address is in the RKN block registry. Customers see the result on the public status page, you see it here and in Nodes.",
+            "points": [
+              "If a server starts failing or lands in the RKN registry, the bot messages you in Telegram — you learn about a block before complaints arrive.",
+              "Nodes added here get badges for these checks in the Nodes section.",
+              "Until you add a server, the page stays hidden from customers. External service keys are optional."
+            ]
+          },
+          "infra": {
+            "text": "Server cost tracking: providers, node prices, payment dates and reminders.",
+            "points": [
+              "Handy once you have several servers."
+            ]
+          },
+          "sync": {
+            "text": "Imports users from the Remnawave panel into the bot database: creates new ones, updates the subscription of the rest.",
+            "points": [
+              "Needed when moving the bot onto an already populated panel or after editing users in the panel by hand."
+            ]
+          }
+        }
+      },
       "reviews": {
         "title": "Reviews",
         "subtitle": "Moderation, team replies and reviews on behalf of customers",

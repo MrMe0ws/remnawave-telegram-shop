@@ -17,6 +17,7 @@ import (
 
 	"remnawave-tg-shop-bot/internal/config"
 	"remnawave-tg-shop-bot/internal/database"
+	"remnawave-tg-shop-bot/internal/tariffdefaults"
 )
 
 const (
@@ -147,68 +148,8 @@ func starsFromRub(rub [4]int) [4]*int {
 }
 
 func (h Handler) ensureStandardTariff(ctx context.Context) error {
-	n, err := h.tariffRepository.CountAll(ctx)
-	if err != nil || n > 0 {
-		return err
-	}
-	// slug standard — если занят, не создаём
-	ok, err := h.tariffRepository.SlugExists(ctx, "standard")
-	if err != nil || ok {
-		return err
-	}
-	parts := make([]string, 0, len(config.SquadUUIDs()))
-	for u := range config.SquadUUIDs() {
-		parts = append(parts, u.String())
-	}
-	squadStr := strings.Join(parts, ",")
-	ext := config.ExternalSquadUUID()
-	var extPtr *uuid.UUID
-	if ext != uuid.Nil {
-		extPtr = &ext
-	}
-	tag := config.RemnawaveTag()
-	var tagPtr *string
-	if tag != "" {
-		tagPtr = &tag
-	}
-	name := "Стандарт"
-	tier := 1
-	dev := config.PaidHwidLimit()
-	if dev <= 0 {
-		dev = config.GetHwidFallbackDeviceLimit()
-	}
-	if dev < 1 {
-		dev = 1
-	}
-	tb := int64(config.TrafficLimit())
-	t := &database.Tariff{
-		Slug:                      "standard",
-		Name:                      &name,
-		SortOrder:                 1,
-		IsActive:                  true,
-		DeviceLimit:               dev,
-		TrafficLimitBytes:         tb,
-		TrafficLimitResetStrategy: config.TrafficLimitResetStrategy(),
-		ActiveInternalSquadUUIDs:  squadStr,
-		ExternalSquadUUID:         extPtr,
-		RemnawaveTag:              tagPtr,
-		TierLevel:                 &tier,
-	}
-	rub := [4]int{config.Price1(), config.Price3(), config.Price6(), config.Price12()}
-	stars := [4]*int{}
-	if config.IsTelegramStarsEnabled() {
-		s1 := config.StarsPrice(1)
-		s3 := config.StarsPrice(3)
-		s6 := config.StarsPrice(6)
-		s12 := config.StarsPrice(12)
-		stars[0], stars[1], stars[2], stars[3] = &s1, &s3, &s6, &s12
-	}
-	_, err = h.tariffRepository.CreateWithPrices(ctx, t, rub, stars)
-	if err != nil {
-		return fmt.Errorf("ensure standard tariff: %w", err)
-	}
-	slog.Info("auto-created standard tariff")
-	return nil
+	_, err := tariffdefaults.EnsureStandard(ctx, h.tariffRepository)
+	return err
 }
 
 // editAdminTariffsMessage перерисовывает список тарифов (без answerCallbackQuery).

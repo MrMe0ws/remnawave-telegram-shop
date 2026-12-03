@@ -25,6 +25,8 @@ import { getCookie } from './utils'
 import type {
   AdminAttentionDismissedDTO,
   AdminAttentionItemDTO,
+  AdminOnboardingAction,
+  AdminOnboardingDTO,
   AdminEventsDTO,
   AdminMonitoringPeriod,
   AdminMonitoringSummaryDTO,
@@ -2335,6 +2337,9 @@ export const api = {
     request<{ ok: boolean }>('POST', '/admin/attention/dismissed', { items }),
   adminAttentionRestore: (key?: string) =>
     request<{ ok: boolean }>('DELETE', `/admin/attention/dismissed${key ? `?key=${encodeURIComponent(key)}` : ''}`),
+  adminOnboarding: () => request<AdminOnboardingDTO>('GET', '/admin/onboarding'),
+  adminOnboardingAction: (action: AdminOnboardingAction) =>
+    request<AdminOnboardingDTO>('POST', '/admin/onboarding', { action }),
   adminInfraNodes: () => request<AdminInfraNodesDTO>('GET', '/admin/infra/nodes'),
   adminInfraCreateNode: (body: { provider_uuid: string; node_uuid: string; next_billing_at?: string }) =>
     request<AdminInfraNodesDTO>('POST', '/admin/infra/nodes', body),

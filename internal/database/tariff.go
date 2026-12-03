@@ -332,6 +332,11 @@ func (r *TariffRepository) UpdateTariff(ctx context.Context, id int64, updates m
 	for k, v := range updates {
 		b = b.Set(k, v)
 	}
+	// Отметка правки: по ней «Первые шаги» отличают авто-«Стандарт», которого
+	// админ ещё не открывал, от проверенного тарифа.
+	if _, ok := updates["updated_at"]; !ok {
+		b = b.Set("updated_at", sq.Expr("NOW()"))
+	}
 	sqlStr, args, err := b.ToSql()
 	if err != nil {
 		return err
@@ -360,6 +365,9 @@ func (r *TariffRepository) ReplaceAllPrices(ctx context.Context, tariffID int64,
 	}
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `DELETE FROM tariff_price WHERE tariff_id = $1`, tariffID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE tariff SET updated_at = NOW() WHERE id = $1`, tariffID); err != nil {
 		return err
 	}
 	months := []int{1, 3, 6, 12}

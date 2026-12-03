@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import {
@@ -33,6 +33,8 @@ import { cn } from '@/lib/utils'
 import { AdminLayout } from '../layout/AdminLayout'
 import { AdminPageHeader } from '../components/AdminPageHeader'
 import { useAdminOverview } from '../hooks/useAdminOverview'
+import { useAdminOnboarding } from '../hooks/useAdminOnboarding'
+import { AdminFirstSteps, FIRST_STEPS_ANCHOR } from '../components/AdminFirstSteps'
 import { AttentionMenu } from '../monitoring/AttentionMenu'
 import { incidentEntries, type AttentionEntry } from '../monitoring/attention'
 import { StatsIconChip } from '../stats/components/StatsPanel'
@@ -80,6 +82,17 @@ function AdminDashboardContent() {
   const numberLocale = statsNumberLocale(i18n.language)
   const { data, isLoading, error, refetch, isFetching } = useAdminOverview()
   const [refreshDone, setRefreshDone] = useState(false)
+  const onboarding = useAdminOnboarding().view
+  const { hash } = useLocation()
+
+  // Пришли из меню по пункту «Первые шаги» — показываем карточку.
+  const hasCard = onboarding !== null
+  useEffect(() => {
+    if (hash !== `#${FIRST_STEPS_ANCHOR}` || !hasCard) return
+    requestAnimationFrame(() =>
+      document.getElementById(FIRST_STEPS_ANCHOR)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    )
+  }, [hash, hasCard])
 
   const handleRefresh = async () => {
     setRefreshDone(false)
@@ -188,6 +201,8 @@ function AdminDashboardContent() {
           </>
         }
       />
+
+      {onboarding && <AdminFirstSteps view={onboarding} />}
 
       {isLoading && (
         <div className="flex items-center justify-center py-12">

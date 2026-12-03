@@ -108,6 +108,45 @@ export interface AdminAttentionItemDTO {
 }
 
 /** Что админ уже прочитал и скрыл в «Требует внимания»: хранится на сервере по аккаунту. */
+/** «Первые шаги» нового админа (GET /admin/onboarding). */
+export interface AdminOnboardingDTO {
+  /** Показывать онбординг: нет оплат от клиентов и его не скрыли. */
+  active: boolean
+  hidden: boolean
+  client_paid: boolean
+  panel: boolean
+  tariff: {
+    /** none — тарифов нет; auto — только авто-«Стандарт», его не правили; ok — готово. */
+    state: 'none' | 'auto' | 'ok'
+    id?: number
+    /** Цены авто-«Стандарта» в ₽ за 1/3/6/12 мес. */
+    prices?: number[]
+  }
+  payment: boolean
+  trial: { decided: boolean; enabled: boolean; days: number; traffic_gb: number }
+  test_purchase: boolean
+  /** steps — пять шагов до первой оплаты; next — пройдены, идёт «Дальше стоит настроить». */
+  phase?: 'steps' | 'next'
+  next?: AdminOnboardingNextItem[]
+}
+
+export type AdminOnboardingNextId = 'status' | 'alerts' | 'moynalog' | 'links' | 'backup'
+
+export interface AdminOnboardingNextItem {
+  id: AdminOnboardingNextId
+  done: boolean
+  /** Админ нажал «Не нужно». */
+  skipped: boolean
+}
+
+export type AdminOnboardingAction =
+  | 'hide'
+  | 'keep_trial'
+  | 'create_tariff'
+  | 'backup_done'
+  | `skip:${AdminOnboardingNextId}`
+  | `unskip:${AdminOnboardingNextId}`
+
 export interface AdminAttentionDismissedDTO {
   key: string
   /** Сколько было, когда скрыли: выросло — пункт возвращается. */

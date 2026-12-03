@@ -710,6 +710,17 @@ export default function AdminTariffsPage() {
 
   const openCreate = () => { setEditingTariff(null); setEditorOpen(true) }
   const openEdit = (tariff: AdminTariff) => { setEditingTariff(tariff); setEditorOpen(true) }
+  // `?edit=<id>` — ссылка «Открыть тариф» из «Первых шагов»: сразу редактор этого тарифа.
+  const editParam = Number(searchParams.get('edit'))
+  const editOpened = useRef(false)
+  useEffect(() => {
+    if (editOpened.current || !editParam || !tariffs) return
+    const found = tariffs.find((x) => x.id === editParam)
+    if (!found) return
+    editOpened.current = true
+    openEdit(found)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editParam, tariffs])
   const [extraSaving, setExtraSaving] = useState(false)
   const closeEditor = () => { setEditorOpen(false); setEditingTariff(null) }
 

@@ -193,6 +193,14 @@ func (h *AdminOverviewHandler) panelData(ctx context.Context, tz string) panelSn
 	return snap
 }
 
+// PanelReachable — отвечает ли панель Remnawave (тот же кэш, что у «Обзора»).
+func (h *AdminOverviewHandler) PanelReachable(ctx context.Context) bool {
+	if h == nil || h.rw == nil {
+		return false
+	}
+	return h.panelData(ctx, "").err == nil
+}
+
 // Overview — GET /cabinet/api/admin/overview?tz=Europe/Moscow (RequireAdmin).
 func (h *AdminOverviewHandler) Overview(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {

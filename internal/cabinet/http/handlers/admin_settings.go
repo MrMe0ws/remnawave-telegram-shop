@@ -152,6 +152,14 @@ func (h *AdminSettingsHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		accountID = claims.AccountID
 	}
 	slog.Info("admin bot settings updated", "admin_account_id", accountID, "changed_keys", changed)
+	// Сохранили группу «Пробный период» — для «Первых шагов» решение по
+	// триалу принято, даже если цифры остались прежними.
+	for k := range normalized {
+		if strings.HasPrefix(k, "TRIAL_") {
+			MarkOnboardingTrialDecided(r.Context(), h.repo, updatedBy)
+			break
+		}
+	}
 	for _, k := range changed {
 		if strings.HasPrefix(k, "CHANNEL_GATE_") {
 			// Кэш подписок относится к прежнему каналу и состоянию функции.

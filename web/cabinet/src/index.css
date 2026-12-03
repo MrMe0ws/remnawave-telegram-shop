@@ -6098,3 +6098,89 @@ html:not([data-cabinet-decor="nebula"]) .cabinet-nav-link:hover {
 @media (prefers-reduced-motion: reduce) {
   .admin-pop, .admin-fade, .admin-expand { animation: none; }
 }
+
+/*
+ * «Первые шаги» нового админа. Блик — как у «Подключить устройство»
+ * (.cabinet-attn-sheen), но тише и реже: на широкой карточке яркая полоса
+ * отвлекала бы от текста. --admin-sheen задаёт силу блика.
+ */
+.admin-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.admin-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 35%,
+    rgb(255 255 255 / var(--admin-sheen, 0.07)) 50%,
+    transparent 65%
+  );
+  transform: translateX(-130%);
+  animation: cabinet-attn-sheen var(--admin-sheen-period, 5s) var(--cabinet-ease) infinite;
+}
+/* Шаг в работе: дуга бежит по кольцу, вокруг мягко дышит ореол. */
+.admin-step-live {
+  position: relative;
+  border-radius: 9999px;
+  animation: admin-step-halo 2s ease-in-out infinite;
+}
+.admin-step-live::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid transparent;
+  border-top-color: hsl(var(--primary));
+  border-right-color: hsl(var(--primary));
+  animation: admin-step-spin 1.1s linear infinite;
+}
+.admin-step-live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: inherit;
+  background: hsl(var(--primary));
+  animation: admin-step-dot 2s ease-in-out infinite;
+}
+@keyframes admin-step-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes admin-step-halo {
+  0%, 100% { box-shadow: 0 0 0 3px hsl(var(--primary) / 0.12); }
+  50% { box-shadow: 0 0 0 6px hsl(var(--primary) / 0.2); }
+}
+@keyframes admin-step-dot {
+  0%, 100% { transform: scale(0.75); opacity: 0.7; }
+  50% { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-sheen::after { animation: none; display: none; }
+  .admin-step-live, .admin-step-live::before, .admin-step-live::after { animation: none; }
+  .admin-step-live { box-shadow: 0 0 0 4px hsl(var(--primary) / 0.15); }
+}
+
+/*
+ * Карточка «Первых шагов»: при входе на «Обзор» рамка один раз вспыхивает
+ * акцентным цветом темы (--primary меняют декор-темы) и гаснет до обычной.
+ * Бесконечный блик на большой карточке отвлекал — он остался только в меню.
+ */
+.admin-flare {
+  animation: admin-flare 1.8s ease-out 0.5s 1 both;
+}
+@keyframes admin-flare {
+  0% { border-color: hsl(var(--primary) / 0.3); box-shadow: 0 0 0 0 hsl(var(--primary) / 0); }
+  25% { border-color: hsl(var(--primary) / 0.9); box-shadow: 0 0 0 4px hsl(var(--primary) / 0.18), 0 0 28px hsl(var(--primary) / 0.25); }
+  100% { border-color: hsl(var(--primary) / 0.3); box-shadow: 0 0 0 0 hsl(var(--primary) / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-flare { animation: none; }
+}

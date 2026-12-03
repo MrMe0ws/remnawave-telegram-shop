@@ -41,6 +41,8 @@ import { useAdminSelectionHaptics } from '../hooks/useAdminSelectionHaptics'
 import { useAdminMobileNavWidth } from '../hooks/useAdminMobileNavWidth'
 import { useAdminSidebarCollapsed } from '../hooks/useAdminSidebarCollapsed'
 import { useAdminNavTooltip } from './AdminNavTooltip'
+import { useAdminOnboarding } from '../hooks/useAdminOnboarding'
+import { FIRST_STEPS_ANCHOR } from '../components/AdminFirstSteps'
 
 interface AdminLayoutProps {
   children: ReactNode
@@ -65,6 +67,8 @@ interface AdminNavItem {
   badge?: number
   /** Красный бейдж — то, что горит сейчас (инциденты «Мониторинга»). */
   badgeAlert?: boolean
+  /** Новому админу на старте не нужен: пока идут «Первые шаги», пункт приглушён и подписан «позже». */
+  later?: boolean
 }
 
 interface AdminNavGroup {
@@ -142,6 +146,10 @@ function AdminLayoutInner({ children, meta }: AdminLayoutProps) {
   const incidentEntriesList = useMemo(() => incidentEntries(attention.data?.items, t), [attention.data, t])
   // Прочитанные и скрытые инциденты в бейдж меню не попадают.
   const incidentCount = useAttentionDismissals(incidentEntriesList, !!attention.data, isIncidentId).visible.length
+  // «Первые шаги»: пока не пройдены, наверху меню свой пункт, а ненужные на
+  // старте разделы приглушены. Порядок и группы меню те же.
+  const onboarding = useAdminOnboarding().view
+  const onboardingOpen = onboarding !== null && !onboarding.allDone
 
   const navAsideRef = useRef<HTMLElement>(null)
   const navScrollRef = useRef<HTMLDivElement>(null)
@@ -229,6 +237,7 @@ function AdminLayoutInner({ children, meta }: AdminLayoutProps) {
           labelKey: 'admin.nav.monitoring',
           badge: incidentCount,
           badgeAlert: true,
+          later: true,
         },
         { to: '/admin/stats', icon: BarChart3, labelKey: 'admin.nav.stats' },
         { to: '/admin/nodes', icon: Network, labelKey: 'admin.nav.nodes' },
@@ -239,22 +248,23 @@ function AdminLayoutInner({ children, meta }: AdminLayoutProps) {
       items: [
         { to: '/admin/users', icon: Users, labelKey: 'admin.nav.users' },
         { to: '/admin/payments', icon: CreditCard, labelKey: 'admin.nav.payments' },
-        { to: '/admin/reviews', icon: Star, labelKey: 'admin.nav.reviews', badge: reviewsPending.data?.counts.pending },
+        { to: '/admin/reviews', icon: Star, labelKey: 'admin.nav.reviews', badge: reviewsPending.data?.counts.pending, later: true },
       ],
     },
     {
       labelKey: 'admin.nav.group.marketing',
       items: [
-        { to: '/admin/promos', icon: TicketPercent, labelKey: 'admin.nav.promos' },
-        { to: '/admin/broadcast', icon: Megaphone, labelKey: 'admin.nav.broadcast' },
+        { to: '/admin/promos', icon: TicketPercent, labelKey: 'admin.nav.promos', later: true },
+        { to: '/admin/broadcast', icon: Megaphone, labelKey: 'admin.nav.broadcast', later: true },
         // Пункт виден и при выключенной программе: включают её на этой же странице (решение владельца 26.11.2026).
-        { to: '/admin/loyalty', icon: Gem, labelKey: 'admin.nav.loyalty' },
+        { to: '/admin/loyalty', icon: Gem, labelKey: 'admin.nav.loyalty', later: true },
         {
           to: '/admin/partners',
           icon: Handshake,
           labelKey: 'admin.nav.partners',
           condition: partnerEnabled,
           badge: partnerPending.data?.total,
+          later: true,
         },
       ],
     },
@@ -265,9 +275,9 @@ function AdminLayoutInner({ children, meta }: AdminLayoutProps) {
         // (триал, HWID, курс звёзд), которые нужны в любом режиме продаж.
         { to: '/admin/tariffs', icon: Zap, labelKey: 'admin.nav.tariffs' },
         { to: '/admin/settings', icon: SlidersHorizontal, labelKey: 'admin.nav.settings' },
-        { to: '/admin/status', icon: Activity, labelKey: 'admin.nav.status' },
-        { to: '/admin/infra', icon: Server, labelKey: 'admin.nav.infra' },
-        { to: '/admin/sync', icon: RefreshCw, labelKey: 'admin.nav.sync' },
+        { to: '/admin/status', icon: Activity, labelKey: 'admin.nav.status', later: true },
+        { to: '/admin/infra', icon: Server, labelKey: 'admin.nav.infra', later: true },
+        { to: '/admin/sync', icon: RefreshCw, labelKey: 'admin.nav.sync', later: true },
       ],
     },
   ]
@@ -336,6 +346,30 @@ function AdminLayoutInner({ children, meta }: AdminLayoutProps) {
         </div>
 
         <nav className="space-y-5" aria-label={t('admin.nav.label')}>
+          {onboardingOpen && onboarding && (
+            <Link
+              to={`/admin#${FIRST_STEPS_ANCHOR}`}
+              onClick={() => {
+                closeMobileNav()
+                if (location.pathname === '/admin') {
+                  document.getElementById(FIRST_STEPS_ANCHOR)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }
+              }}
+              className={cn(
+                'admin-sheen flex items-center rounded-lg border border-primary/40 bg-primary/10 py-2 text-sm font-semibold [--admin-sheen-period:3.4s] [--admin-sheen:0.22] text-foreground transition-colors hover:bg-primary/15',
+                compact ? 'justify-center px-0' : 'gap-2.5 px-3',
+              )}
+              {...tipFor(t('admin.onboarding.nav'), `${onboarding.doneCount}/${onboarding.total}`)}
+            >
+              <NavProgress done={onboarding.doneCount} total={onboarding.total} />
+              <span className={labelCn}>{t('admin.onboarding.nav')}</span>
+              {!compact && (
+                <span className="ml-auto shrink-0 text-xs font-semibold tabular-nums text-primary">
+                  {onboarding.doneCount}/{onboarding.total}
+                </span>
+              )}
+            </Link>
+          )}
           {navGroups.map((group) => {
             const visible = group.items.filter((item) => item.condition !== false)
             if (visible.length === 0) return null
@@ -356,6 +390,7 @@ function AdminLayoutInner({ children, meta }: AdminLayoutProps) {
                     const Icon = item.icon
                     const active = isActive(item.to)
                     const label = t(item.labelKey)
+                    const later = onboardingOpen && item.later && !active
                     return (
                       <li key={item.to}>
                         <Link
@@ -369,11 +404,17 @@ function AdminLayoutInner({ children, meta }: AdminLayoutProps) {
                             active
                               ? 'bg-primary/15 text-primary shadow-sm dark:bg-primary/20'
                               : 'text-muted-foreground hover:bg-accent/80 hover:text-foreground',
+                            later && 'opacity-55 hover:opacity-100',
                           )}
                           {...tipFor(label)}
                         >
                           <Icon className={cn('shrink-0', compact ? 'size-[18px]' : 'size-4', active && 'text-primary')} />
                           <span className={labelCn}>{label}</span>
+                          {later && !compact && !item.badge ? (
+                            <span className="ml-auto shrink-0 rounded-md border border-border/70 px-1.5 text-[10.5px] font-medium leading-[18px] text-muted-foreground">
+                              {t('admin.onboarding.later')}
+                            </span>
+                          ) : null}
                           {item.badge ? (
                             <span
                               className={cn(
@@ -502,5 +543,29 @@ function AdminLayoutInner({ children, meta }: AdminLayoutProps) {
         </div>
       </AdminChrome>
     </AdminPageMetaContext.Provider>
+  )
+}
+
+/** Маленькое кольцо прогресса у пункта «Первые шаги». */
+function NavProgress({ done, total }: { done: number; total: number }) {
+  const size = 16
+  const stroke = 2.5
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  return (
+    <svg width={size} height={size} className="shrink-0 -rotate-90" aria-hidden>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-primary/25" />
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={r}
+        fill="none"
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeDasharray={c}
+        strokeDashoffset={c * (1 - done / total)}
+        className="stroke-primary"
+      />
+    </svg>
   )
 }

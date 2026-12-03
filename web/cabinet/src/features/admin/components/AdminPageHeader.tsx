@@ -1,7 +1,9 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 
 import { cn } from '@/lib/utils'
+import { AdminSectionHelp, sectionHelpId } from './AdminSectionHelp'
 
 interface AdminPageHeaderProps {
   icon: LucideIcon
@@ -36,9 +38,14 @@ export function AdminPageHeader({
   center,
   accent = 'primary',
 }: AdminPageHeaderProps) {
+  const { pathname } = useLocation()
+  // Кнопка «?» сама находит раздел по адресу: страницы ничего не передают.
+  const help = sectionHelpId(pathname) !== null
+  // Одна «?» без других действий не должна уезжать на свою строку на телефоне.
+  const end = actionsEnd || (help && !actions)
   return (
-    <div className={cn('flex items-start justify-between gap-4', !actionsEnd && 'flex-wrap')}>
-      <div className={cn('flex items-center gap-3', actionsEnd && 'min-w-0 flex-1')}>
+    <div className={cn('flex items-start justify-between gap-4', !end && 'flex-wrap')}>
+      <div className={cn('flex items-center gap-3', end && 'min-w-0 flex-1')}>
         <div className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl', accentStyles[accent])}>
           <Icon className="size-5" />
         </div>
@@ -48,7 +55,12 @@ export function AdminPageHeader({
         </div>
       </div>
       {center && <div className="flex min-w-0 flex-1 items-center justify-center self-center">{center}</div>}
-      {actions && <div className={cn('flex flex-wrap items-center gap-2', actionsEnd && 'ml-auto shrink-0')}>{actions}</div>}
+      {(actions || help) && (
+        <div className={cn('flex flex-wrap items-center gap-2', end && 'ml-auto shrink-0')}>
+          {help && <AdminSectionHelp />}
+          {actions}
+        </div>
+      )}
     </div>
   )
 }

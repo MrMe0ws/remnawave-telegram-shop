@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { Loader2, Search, SlidersHorizontal, X } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
@@ -94,8 +95,20 @@ export default function AdminSettingsPage() {
     handleSaveSection,
   } = useAdminSettingsDraft()
   const [searchQuery, setSearchQuery] = useState('')
-  const [activeCategory, setActiveCategory] = useState<AdminSettingsCategoryId>(ADMIN_SETTINGS_DEFAULT_CATEGORY)
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set())
+  // `?open=payments` — ссылка с других страниц («Первые шаги») сразу на нужную группу.
+  const [searchParams] = useSearchParams()
+  const openGroup = searchParams.get('open')
+  const openCategory = openGroup ? adminSettingsCategoryForGroup(openGroup) : undefined
+  const [activeCategory, setActiveCategory] = useState<AdminSettingsCategoryId>(
+    openCategory ?? ADMIN_SETTINGS_DEFAULT_CATEGORY,
+  )
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
+    () => new Set(openCategory && openGroup ? [openGroup] : []),
+  )
+  useEffect(() => {
+    if (!openCategory || isLoading) return
+    requestAnimationFrame(() => scrollToSettingsGroupsList())
+  }, [openCategory, isLoading])
 
   // Продуктовые группы переехали на страницу «Тарифы» — прячем их здесь целиком,
   // включая поиск, иначе их можно было бы редактировать в двух местах сразу.
@@ -155,7 +168,13 @@ export default function AdminSettingsPage() {
     }
   }, [isSearching, visibleGroups])
 
+  // Первый проход пропускаем: иначе группа из `?open=` закрывалась сразу после открытия.
+  const searchSettled = useRef(false)
   useEffect(() => {
+    if (!searchSettled.current) {
+      searchSettled.current = true
+      return
+    }
     if (!isSearching) {
       setExpandedGroups(new Set())
     }
