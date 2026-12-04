@@ -154,8 +154,37 @@ func (h Handler) AdminReplyToUser(ctx context.Context, b *bot.Bot, update *model
 	if err != nil || userID == 0 {
 		return
 	}
-	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-		ChatID: userID,
-		Text:   update.Message.Text,
-	})
+	// CopyMessage переносит сообщение любого типа (текст, стикер, фото, голосовое,
+	// файл) вместе с подписью и форматированием, без пометки «переслано».
+	// SendMessage с update.Message.Text для стикера слал пустой текст и молча падал.
+	if _, err := b.CopyMessage(ctx, &bot.CopyMessageParams{
+		ChatID:     userID,
+		FromChatID: update.Message.Chat.ID,
+		MessageID:  update.Message.ID,
+	}); err != nil {
+		slog.Error("admin reply: не удалось отправить ответ клиенту", "user_id", userID, "err", err)
+		setAdminReplyReaction(ctx, b, update.Message, "👎")
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: update.Message.Chat.ID,
+			Text:   fmt.Sprintf("⚠️ Ответ не доставлен клиенту %d: %v", userID, err),
+		})
+		return
+	}
+	setAdminReplyReaction(ctx, b, update.Message, "👍")
+}
+
+// setAdminReplyReaction ставит реакцию на сообщение админа как отметку о доставке.
+// Боты могут ставить только стандартные реакции Telegram: ✅ и ❌ среди них нет,
+// поэтому 👍 — доставлено, 👎 — не доставлено.
+func setAdminReplyReaction(ctx context.Context, b *bot.Bot, msg *models.Message, emoji string) {
+	if _, err := b.SetMessageReaction(ctx, &bot.SetMessageReactionParams{
+		ChatID:    msg.Chat.ID,
+		MessageID: msg.ID,
+		Reaction: []models.ReactionType{{
+			Type:              models.ReactionTypeTypeEmoji,
+			ReactionTypeEmoji: &models.ReactionTypeEmoji{Type: models.ReactionTypeTypeEmoji, Emoji: emoji},
+		}},
+	}); err != nil {
+		slog.Warn("admin reply: не удалось поставить реакцию", "err", err)
+	}
 }
