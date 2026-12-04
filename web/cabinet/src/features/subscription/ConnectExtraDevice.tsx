@@ -1,8 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Camera, Check, ChevronRight, ChevronDown, Copy, MonitorSmartphone, Plus, SlidersHorizontal, Upload, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  Camera,
+  Check,
+  ChevronRight,
+  Copy,
+  MonitorSmartphone,
+  Plus,
+  QrCode as QrIcon,
+  SlidersHorizontal,
+  Upload,
+  X,
+} from 'lucide-react'
 
 import { QrCode } from '@/components/QrCode'
 import { Card, CardContent } from '@/components/ui/card'
@@ -25,11 +37,13 @@ import { SubscriptionLinkResetLink } from '@/features/subscription/SubscriptionL
  * первом плане задача («подключить ещё устройство»), а транспорт — QR и
  * пересылка приглашения — спрятан внутрь.
  *
- * Сырая ссылка никуда не делась: она под раскрывашкой «Настроить вручную»,
- * для случая, когда установка по гайду не сработала и подписку вставляют в
- * приложение руками. Там же QR самой подписки: те, кто знает про сканер в
- * VPN-приложении, наводили его на QR приглашения и получали ошибку — QR
- * приглашения ведёт на страницу с инструкцией, а не на подписку.
+ * Сырая ссылка никуда не делась: она на втором экране модалки («У меня уже есть
+ * VPN-приложение»), для случая, когда подписку вставляют в приложение руками.
+ * Там же QR самой подписки: те, кто знает про сканер в VPN-приложении, наводили
+ * его на QR приглашения и получали ошибку — QR приглашения ведёт на страницу с
+ * инструкцией, а не на подписку.
+ *
+ * Экраны взаимоисключающие: два QR на одном экране сбивали камеру телефона.
  */
 export function ConnectExtraDeviceCard({
   onOpen,
@@ -133,11 +147,17 @@ export function ConnectInviteModal({
     return () => window.clearTimeout(id)
   }, [open])
 
-  // Раскрывашка возвращается в свёрнутое состояние к следующему открытию:
-  // иначе модалка открывалась бы сразу с развёрнутой ручной настройкой.
+  // К следующему открытию модалка возвращается на простой экран: иначе она
+  // открывалась бы сразу с ручной настройкой.
   useEffect(() => {
     if (!open) setManualOpen(false)
   }, [open])
+
+  /** Переключение экранов; лист при этом прокручивается к началу, чтобы не оставить человека посреди чужого экрана. */
+  function openManual(next: boolean) {
+    setManualOpen(next)
+    sheetRef.current?.scrollTo({ top: 0 })
+  }
 
   const { state: inviteCopyState, copy: copyInvite } = useCopyToClipboard()
   const { state: linkCopyState, copy: copyLink } = useCopyToClipboard()
@@ -204,7 +224,9 @@ export function ConnectInviteModal({
 
         <div className="mb-3 flex touch-none items-start justify-between gap-3 sm:touch-auto" {...dragHandlers}>
           <div className="min-w-0">
-            <p className="font-heading text-lg font-semibold">{t('connectInvite.modalTitle')}</p>
+            <p className="font-heading text-lg font-semibold">
+              {manualOpen ? t('connectInvite.manualTitle') : t('connectInvite.modalTitle')}
+            </p>
           </div>
           <button
             type="button"
@@ -216,167 +238,210 @@ export function ConnectInviteModal({
           </button>
         </div>
 
-        {isLoading ? (
-          <InviteSkeleton />
-        ) : error ? (
-          <div className="rounded-xl border border-border bg-muted/30 px-3 py-4 text-center">
-            <p className="text-sm text-muted-foreground">
-              {noSubscription ? t('connectInvite.noSubscription') : t('errors.unknown')}
-            </p>
-            {!noSubscription && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                loading={isFetching}
-                onClick={() => void refetch()}
-              >
-                {t('errors.retry')}
-              </Button>
-            )}
-          </div>
-        ) : (
-          <>
-            {/* Шаг 1 — устройство рядом: камера открывает страницу с инструкцией.
-                Плашка над кодом говорит, чем его сканировать: сканер VPN-приложения
-                ждёт подписку и на ссылку-приглашение отвечает ошибкой.
-                Своей рамки у картинки нет: спецификация QR требует светлого
-                поля в четыре модуля, и оно уже нарисовано внутри SVG. */}
-            <div className="flex flex-col items-center rounded-xl bg-muted/30 px-3 py-4">
-              <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-                <Camera size={14} />
-                {t('connectInvite.qrBadge')}
-              </span>
-              <div className="overflow-hidden rounded-lg bg-white">
-                <QrCode value={inviteUrl} size={196} title={t('connectInvite.qrAlt')} />
-              </div>
-              <p className="mt-3 text-center text-sm text-foreground/85">
-                {t('connectInvite.qrHint')}
+        {/* Два экрана в одной модалке: простой (приглашение) и ручной (ссылка
+            подписки). Они взаимоисключающие: раньше ручной блок раскрывался под
+            приглашением, на экране оказывалось два QR, и камера телефона иногда
+            считывала не тот. Теперь один из них схлопнут и невидим для камеры. */}
+        <Collapse open={!manualOpen}>
+          {isLoading ? (
+            <InviteSkeleton />
+          ) : error ? (
+            <div className="rounded-xl border border-border bg-muted/30 px-3 py-4 text-center">
+              <p className="text-sm text-muted-foreground">
+                {noSubscription ? t('connectInvite.noSubscription') : t('errors.unknown')}
               </p>
-            </div>
-
-            {/* Шаг 2 — устройство не рядом: приглашение уезжает текстом.
-                Копирование остаётся главной кнопкой: оно работает одинаково
-                всюду и не зависит от того, куда пользователь захочет переслать.
-                «Поделиться» рядом — короткий путь для мессенджера; способ под
-                окружение выбирает `@/lib/share`. */}
-            <div className="mt-3 space-y-2">
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  className="flex-1 gap-2"
-                  onClick={() => void copyInvite(inviteClipboardText)}
-                >
-                  {inviteCopyState === 'done' ? <Check size={15} className="text-primary" /> : <Copy size={15} />}
-                  {inviteCopyState === 'done' ? t('connectInvite.inviteCopied') : t('connectInvite.copyInvite')}
-                </Button>
+              {!noSubscription && (
                 <Button
                   type="button"
                   variant="outline"
-                  size="icon"
-                  className="size-10 shrink-0"
-                  aria-label={t('connectInvite.share')}
-                  title={t('connectInvite.share')}
-                  onClick={() => void shareInvite()}
+                  size="sm"
+                  className="mt-3"
+                  loading={isFetching}
+                  onClick={() => void refetch()}
                 >
-                  <Upload size={15} strokeWidth={1.5} />
+                  {t('errors.retry')}
                 </Button>
-              </div>
-              {inviteCopyState === 'failed' && (
-                <p className="text-center text-xs text-destructive">{t('common.copyFailed')}</p>
-              )}
-              {data?.expires_at && (
-                <p className="text-center text-[11px] text-muted-foreground">
-                  {t('connectInvite.expiresAt', { date: formatDate(data.expires_at, lang) })}
-                </p>
               )}
             </div>
-          </>
-        )}
+          ) : (
+            <>
+              {/* Шаг 1 — устройство рядом: камера открывает страницу с инструкцией.
+                  Плашка над кодом говорит, чем его сканировать: сканер VPN-приложения
+                  ждёт подписку и на ссылку-приглашение отвечает ошибкой.
+                  Своей рамки у картинки нет: спецификация QR требует светлого
+                  поля в четыре модуля, и оно уже нарисовано внутри SVG. */}
+              <div className="flex flex-col items-center rounded-xl bg-muted/30 px-3 py-4">
+                <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                  <Camera size={14} />
+                  {t('connectInvite.qrBadge')}
+                </span>
+                <div className="overflow-hidden rounded-lg bg-white">
+                  <QrCode value={inviteUrl} size={196} title={t('connectInvite.qrAlt')} />
+                </div>
+                {/* Два шага вместо одной подписи: человеку, не знающему, что такое
+                    подписка, нужно сказать и «что делать», и «что будет дальше». */}
+                <ol className="mt-3.5 w-full space-y-2 text-sm text-foreground/90">
+                  {(['step1', 'step2'] as const).map((key, i) => (
+                    <li key={key} className="flex items-start gap-2.5">
+                      <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+                        {i + 1}
+                      </span>
+                      <span>{t(`connectInvite.${key}`)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
 
-        {/* Сырая ссылка подписки — для ручной вставки в приложение, когда гайд
-            не помог. Свёрнута: рядовому пользователю она ничего не говорит. */}
-        {subscriptionLink && (
-          <div className="mt-4">
-            {/* Кнопка с рамкой, а не серая строка: серую не замечали и шли в
-                поддержку за ссылкой, которая лежала здесь. Высота не меньше
-                пальца (44px) — это последний элемент листа. */}
+              {/* Шаг 2 — устройство не рядом: приглашение уезжает текстом.
+                  Копирование остаётся главной кнопкой: оно работает одинаково
+                  всюду и не зависит от того, куда пользователь захочет переслать.
+                  «Поделиться» рядом — короткий путь для мессенджера; способ под
+                  окружение выбирает `@/lib/share`. */}
+              <div className="mt-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    className="flex-1 gap-2"
+                    onClick={() => void copyInvite(inviteClipboardText)}
+                  >
+                    {inviteCopyState === 'done' ? <Check size={15} className="text-primary" /> : <Copy size={15} />}
+                    {inviteCopyState === 'done' ? t('connectInvite.inviteCopied') : t('connectInvite.copyInvite')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="size-10 shrink-0"
+                    aria-label={t('connectInvite.share')}
+                    title={t('connectInvite.share')}
+                    onClick={() => void shareInvite()}
+                  >
+                    <Upload size={15} strokeWidth={1.5} />
+                  </Button>
+                </div>
+                {inviteCopyState === 'failed' && (
+                  <p className="text-center text-xs text-destructive">{t('common.copyFailed')}</p>
+                )}
+                <p className="text-center text-xs text-muted-foreground">{t('connectInvite.notNearby')}</p>
+                {data?.expires_at && (
+                  <p className="text-center text-[11px] text-muted-foreground">
+                    {t('connectInvite.expiresAt', { date: formatDate(data.expires_at, lang) })}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* Вход в ручной режим назван по тому, кто его ищет: «у меня уже есть
+              приложение». Новичок без приложения проходит мимо, а тот, кто знает,
+              что такое подписка, узнаёт своё. Высота не меньше пальца (44px). */}
+          {subscriptionLink && (
             <button
               type="button"
-              onClick={() => setManualOpen((v) => !v)}
-              aria-expanded={manualOpen}
-              className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-border bg-muted/30 px-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted/60"
+              onClick={() => openManual(true)}
+              className="mt-4 flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-border bg-muted/30 px-3 text-left transition-colors hover:bg-muted/60"
             >
               <SlidersHorizontal size={16} className="shrink-0 text-primary" />
-              <span className="flex-1">{t('connectInvite.manualToggle')}</span>
-              <ChevronDown
-                size={16}
-                className={cn('shrink-0 text-muted-foreground transition-transform', manualOpen && 'rotate-180')}
-              />
+              <span className="min-w-0 flex-1 py-1.5">
+                <span className="block text-sm font-medium text-foreground">{t('connectInvite.manualToggle')}</span>
+                <span className="block text-[11.5px] leading-[15px] text-muted-foreground">
+                  {t('connectInvite.manualToggleHint')}
+                </span>
+              </span>
+              <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
             </button>
-            {/* Раскрытие через grid-template-rows 0fr↔1fr — тот же приём, что у
-                подпанелей докупки устройств: высоту не приходится измерять, и
-                блок плавно раскрывается под любое содержимое. */}
-            <div
-              className={cn(
-                'grid overflow-hidden transition-[grid-template-rows,opacity] duration-300 ease-out',
-                manualOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
-              )}
+          )}
+        </Collapse>
+
+        {/* Ручной режим: QR и ссылка самой подписки — для вставки в VPN-приложение.
+            QR здесь у янтарной рамки и с плашкой «только внутри приложения»: он не
+            для камеры телефона, и отличаться от QR приглашения должен с первого
+            взгляда. На узком экране ссылка стоит выше кода: свой экран телефоном
+            не отсканировать, нужна именно ссылка. */}
+        {subscriptionLink && (
+          <Collapse open={manualOpen}>
+            <button
+              type="button"
+              onClick={() => openManual(false)}
+              className="mb-3 inline-flex min-h-9 items-center gap-1.5 text-[13px] font-medium text-primary underline-offset-[3px] hover:underline"
             >
-              <div className="min-h-0 min-w-0">
-                <div className="mt-3 min-w-0 px-0.5">
-                  <div className="flex items-center gap-3">
-                    <div className="shrink-0 overflow-hidden rounded-md bg-white">
-                      <QrCode value={subscriptionLink} size={96} title={t('connectInvite.manualQrAlt')} />
-                    </div>
-                    <p className="text-xs leading-4 text-foreground/85">{t('connectInvite.manualQrHint')}</p>
-                  </div>
-                  <p className="mb-2 mt-3 text-xs leading-4 text-muted-foreground">
-                    {t('connectInvite.manualCopyHint')}
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1 select-all truncate rounded-lg bg-muted/70 px-3 py-2 font-mono text-xs text-muted-foreground">
-                      {subscriptionLink}
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="shrink-0 gap-1.5"
-                      onClick={() => void copyLink(subscriptionLink)}
-                    >
-                      {linkCopyState === 'done' ? (
-                        <>
-                          <Check size={14} className="text-primary" />
-                          {t('subscriptionPage.copied')}
-                        </>
-                      ) : (
-                        <>
-                          <Copy size={14} />
-                          {t('subscriptionPage.copyLink')}
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                  {linkCopyState === 'failed' && (
-                    <p className="mt-2 text-xs text-destructive">{t('common.copyFailed')}</p>
-                  )}
-                  {onResetLink && (
-                    <SubscriptionLinkResetLink
-                      onClick={onResetLink}
-                      label={t('linkReset.inviteEntry')}
-                      className="mt-2"
-                    />
-                  )}
+              <ArrowLeft size={14} className="shrink-0" />
+              {t('connectInvite.manualBack')}
+            </button>
+            <div className="flex flex-col">
+              <div className="flex flex-col items-center rounded-xl border border-amber-500/40 bg-amber-500/[0.07] px-3 py-4">
+                <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                  <QrIcon size={14} />
+                  {t('connectInvite.manualQrBadge')}
+                </span>
+                <div className="overflow-hidden rounded-[10px] border-[3px] border-amber-500 bg-white">
+                  <QrCode value={subscriptionLink} size={176} title={t('connectInvite.manualQrAlt')} />
                 </div>
+                <p className="mt-2.5 max-w-xs text-center text-[12.5px] leading-[17px] text-foreground/85">
+                  {t('connectInvite.manualQrHint')}
+                </p>
+              </div>
+              <div className="order-first mb-3.5 sm:order-none sm:mb-0 sm:mt-3.5">
+                <p className="mb-2 text-xs leading-4 text-muted-foreground">{t('connectInvite.manualCopyHint')}</p>
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1 select-all truncate rounded-lg bg-muted/70 px-3 py-2 font-mono text-xs text-muted-foreground">
+                    {subscriptionLink}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0 gap-1.5"
+                    onClick={() => void copyLink(subscriptionLink)}
+                  >
+                    {linkCopyState === 'done' ? (
+                      <>
+                        <Check size={14} className="text-primary" />
+                        {t('subscriptionPage.copied')}
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={14} />
+                        {t('subscriptionPage.copyLink')}
+                      </>
+                    )}
+                  </Button>
+                </div>
+                {linkCopyState === 'failed' && (
+                  <p className="mt-2 text-xs text-destructive">{t('common.copyFailed')}</p>
+                )}
               </div>
             </div>
-          </div>
+            {onResetLink && (
+              <div className="mt-3 border-t border-border/60 pt-1.5">
+                <SubscriptionLinkResetLink onClick={onResetLink} label={t('linkReset.inviteEntry')} />
+              </div>
+            )}
+          </Collapse>
         )}
       </div>
     </div>,
     document.body,
+  )
+}
+
+/**
+ * Экран модалки, который сворачивается через grid-template-rows 0fr↔1fr — тот
+ * же приём, что у подпанелей докупки устройств: высоту не приходится измерять.
+ * Свёрнутый экран ещё и `invisible`: его кнопки не берут фокус, а QR не виден
+ * камере (visibility переключается в конце перехода, на время анимации экран виден).
+ */
+function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <div
+      aria-hidden={!open}
+      className={cn(
+        'grid overflow-hidden transition-[grid-template-rows,opacity,visibility] duration-300 ease-out',
+        open ? 'grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0',
+      )}
+    >
+      <div className="min-h-0 min-w-0">{children}</div>
+    </div>
   )
 }
 
