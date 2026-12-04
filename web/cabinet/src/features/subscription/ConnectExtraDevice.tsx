@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
-  ArrowLeft,
   Camera,
   Check,
   ChevronRight,
@@ -16,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 
+import { CabinetBackButton } from '@/components/CabinetBackButton'
 import { QrCode } from '@/components/QrCode'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -223,8 +223,22 @@ export function ConnectInviteModal({
         </div>
 
         <div className="mb-3 flex touch-none items-start justify-between gap-3 sm:touch-auto" {...dragHandlers}>
-          <div className="min-w-0">
-            <p className="font-heading text-lg font-semibold">
+          <div className="flex min-w-0 flex-1 items-center">
+            {/* «Назад» из ручного экрана — тем же квадратом, что на страницах
+                (PageTitleWithBack). Выезжает слева от заголовка, а на простом
+                экране схлопнут: там возвращаться некуда. */}
+            {subscriptionLink && (
+              <span
+                aria-hidden={!manualOpen}
+                className={cn(
+                  'shrink-0 overflow-hidden transition-[width,margin,opacity,visibility] duration-300 ease-out',
+                  manualOpen ? 'mr-3 w-9 opacity-100' : 'invisible mr-0 w-0 opacity-0',
+                )}
+              >
+                <CabinetBackButton onClick={() => openManual(false)} />
+              </span>
+            )}
+            <p className="min-w-0 font-heading text-lg font-semibold">
               {manualOpen ? t('connectInvite.manualTitle') : t('connectInvite.modalTitle')}
             </p>
           </div>
@@ -360,14 +374,6 @@ export function ConnectInviteModal({
             не отсканировать, нужна именно ссылка. */}
         {subscriptionLink && (
           <Collapse open={manualOpen}>
-            <button
-              type="button"
-              onClick={() => openManual(false)}
-              className="mb-3 inline-flex min-h-9 items-center gap-1.5 text-[13px] font-medium text-primary underline-offset-[3px] hover:underline"
-            >
-              <ArrowLeft size={14} className="shrink-0" />
-              {t('connectInvite.manualBack')}
-            </button>
             <div className="flex flex-col">
               <div className="flex flex-col items-center rounded-xl border border-amber-500/40 bg-amber-500/[0.07] px-3 py-4">
                 <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">

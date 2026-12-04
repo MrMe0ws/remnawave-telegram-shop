@@ -378,7 +378,6 @@
       "noSubscription": "Get a subscription first — there is nothing to connect yet.",
       "manualToggle": "I already have a VPN app",
       "manualToggleHint": "Subscription link for VPN apps",
-      "manualBack": "Back to the simple way",
       "manualQrBadge": "Inside a VPN app only",
       "manualQrAlt": "Subscription link QR code",
       "manualQrHint": "Scan it with the «+» or «Camera» button in your VPN app",

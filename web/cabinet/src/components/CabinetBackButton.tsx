@@ -6,14 +6,20 @@ import { cn } from '@/lib/utils'
 
 type CabinetBackButtonProps = {
   className?: string
+  /** Свой возврат вместо перехода по истории: для «экранов» внутри модалки. */
+  onClick?: () => void
 }
 
 /** Назад: history −1 или замена на «/» (как на страницах с PageTitleWithBack). */
-export function CabinetBackButton({ className }: CabinetBackButtonProps) {
+export function CabinetBackButton({ className, onClick }: CabinetBackButtonProps) {
   const navigate = useNavigate()
   const { t } = useTranslation()
 
   function handleBack() {
+    if (onClick) {
+      onClick()
+      return
+    }
     const idx = window.history.state?.idx
     if (typeof idx === 'number' && idx > 0) {
       navigate(-1)
