@@ -287,6 +287,16 @@ export function buildEventView(e: AdminEventDTO, t: TFunction, locale: string): 
         : T('panelLost')
       return { ...base, icon: ServerOff, tone: TONE.bad, title: T('nodeDown', { name: str(p, 'name') }), sub }
     }
+    case 'panel.down':
+      return {
+        ...base, icon: ServerOff, tone: TONE.bad, title: T('panelDown'),
+        sub: T(`panelFault.${str(p, 'fault') || 'unreachable'}`, { status: num(p, 'status'), defaultValue: T('panelFault.unreachable') }),
+      }
+    case 'panel.up':
+      return {
+        ...base, icon: Server, tone: TONE.nodes, title: T('panelUp'),
+        sub: num(p, 'down_minutes') ? T('downFor', { time: minutesText(num(p, 'down_minutes'), t) }) : undefined,
+      }
     case 'node.up':
       return {
         ...base, icon: Server, tone: TONE.nodes, title: T('nodeUp', { name: str(p, 'name') }),

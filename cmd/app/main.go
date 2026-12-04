@@ -349,6 +349,10 @@ func main() {
 		}
 		return out, nil
 	})
+	// Панель не отвечает или не принимает токен: одно сообщение админу при падении
+	// и одно при восстановлении (вид «Система»). После рестарта бота о сбое,
+	// который ещё идёт, сообщим заново.
+	nodeWatcher.SetPanelAlerts(notification.PanelAlerts(cabcfg.PublicURL()))
 	adminevents.SetNodeWatcher(nodeWatcher)
 	utils.Go("admin-events-nodes", func() { nodeWatcher.Run(ctx) })
 

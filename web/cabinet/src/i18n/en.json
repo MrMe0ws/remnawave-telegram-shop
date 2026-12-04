@@ -5472,6 +5472,15 @@
           "nodeDown": "Node {{name}} is down",
           "nodeUp": "Node {{name}} is back online",
           "panelLost": "panel lost connection",
+          "panelDown": "Remnawave panel is not responding",
+          "panelUp": "Connection to the Remnawave panel is back",
+          "panelFault": {
+            "unauthorized": "token rejected (401), it may have expired",
+            "forbidden": "access denied (403)",
+            "server": "panel answered with error {{status}}",
+            "unreachable": "panel cannot be reached",
+            "other": "panel answered {{status}}"
+          },
           "fromRussia": "from Russia {{ok}} of {{total}} answered",
           "probe": {
             "ru": "not reachable from Russia",

@@ -2,6 +2,7 @@ package adminevents
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sort"
 	"sync"
@@ -58,6 +59,11 @@ type NodeWatcher struct {
 	panelFails int
 	panelDown  bool
 	panelSince time.Time
+
+	panelFault  string
+	panelStatus int
+	onPanelDown func(PanelOutage)
+	onPanelUp   func(PanelOutage, time.Duration)
 }
 
 // NewNodeWatcher создаёт наблюдателя. list возвращает включённые ноды панели.
@@ -80,30 +86,111 @@ func (w *NodeWatcher) Run(ctx context.Context) {
 	}
 }
 
+// Причины, по которым панель не отвечает. Бот не вызывает панель сам, а только
+// читает ответ, поэтому деление грубое: ключ не принят, панель сломалась, до неё не достучаться.
+const (
+	PanelFaultUnauthorized = "unauthorized" // 401: токен просрочен или отозван
+	PanelFaultForbidden    = "forbidden"    // 403: токен есть, но прав у него нет
+	PanelFaultServer       = "server"       // 5xx: панель ответила ошибкой
+	PanelFaultUnreachable  = "unreachable"  // таймаут, отказ соединения, DNS, TLS
+	PanelFaultOther        = "other"        // любой другой код 4xx
+)
+
+// PanelOutage — что известно о недоступной панели.
+type PanelOutage struct {
+	Since  time.Time
+	Fault  string
+	Status int // HTTP-код, 0 — ответа не было
+}
+
+// panelFault разбирает ошибку запроса. Код ответа берётся у любой ошибки,
+// у которой есть метод HTTPStatus (так adminevents не зависит от пакета remnawave).
+func panelFault(err error) (fault string, status int) {
+	var h interface{ HTTPStatus() int }
+	if errors.As(err, &h) {
+		status = h.HTTPStatus()
+	}
+	switch {
+	case status == 401:
+		return PanelFaultUnauthorized, status
+	case status == 403:
+		return PanelFaultForbidden, status
+	case status >= 500:
+		return PanelFaultServer, status
+	case status >= 400:
+		return PanelFaultOther, status
+	}
+	return PanelFaultUnreachable, 0
+}
+
+// SetPanelAlerts подключает отправку админу: down вызывается один раз, когда панель
+// признана недоступной, up — один раз, когда ответила снова (с длительностью сбоя).
+// Колбэки зовутся вне замка и не должны блокировать опрос.
+func (w *NodeWatcher) SetPanelAlerts(down func(PanelOutage), up func(PanelOutage, time.Duration)) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.onPanelDown, w.onPanelUp = down, up
+}
+
 func (w *NodeWatcher) poll(ctx context.Context) {
 	pctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	list, err := w.list(pctx)
 	now := w.now()
+	if after := w.apply(ctx, list, err, now); after != nil {
+		after()
+	}
+}
 
+// apply обновляет состояние под замком и возвращает действие, которое надо
+// выполнить уже без замка (отправка оповещения).
+func (w *NodeWatcher) apply(ctx context.Context, list []NodeStatus, err error, now time.Time) func() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if err != nil {
 		if ctx.Err() != nil {
-			return
+			return nil
 		}
 		w.panelFails++
 		if w.panelFails == 1 {
 			w.panelSince = now
 		}
-		if !w.panelDown && w.panelFails >= nodeDownStreak {
-			w.panelDown = true
-			slog.Warn("admin events: panel unreachable", "error", err)
+		fault, status := panelFault(err)
+		w.panelFault, w.panelStatus = fault, status
+		// Ответ 401/403 — не случайный сбой сети: токен не примут и через минуту,
+		// поэтому ждать второго опроса незачем.
+		need := nodeDownStreak
+		if fault == PanelFaultUnauthorized || fault == PanelFaultForbidden {
+			need = 1
 		}
-		return
+		if w.panelDown || w.panelFails < need {
+			return nil
+		}
+		w.panelDown = true
+		slog.Warn("admin events: panel unreachable", "fault", fault, "status", status, "error", err)
+		out := PanelOutage{Since: w.panelSince, Fault: fault, Status: status}
+		Emit(Event{Type: PanelDown, Level: LevelImportant, Source: SourcePanel, Payload: map[string]any{
+			"fault": fault, "status": status,
+		}})
+		if cb := w.onPanelDown; cb != nil {
+			return func() { cb(out) }
+		}
+		return nil
 	}
 	w.panelFails = 0
+	var after func()
+	if w.panelDown {
+		out := PanelOutage{Since: w.panelSince, Fault: w.panelFault, Status: w.panelStatus}
+		lasted := now.Sub(w.panelSince)
+		Emit(Event{Type: PanelUp, Level: LevelImportant, Source: SourcePanel, Payload: map[string]any{
+			"fault": out.Fault, "status": out.Status, "down_minutes": int(lasted.Minutes()),
+		}})
+		if cb := w.onPanelUp; cb != nil {
+			after = func() { cb(out, lasted) }
+		}
+	}
 	w.panelDown = false
+	w.panelFault, w.panelStatus = "", 0
 
 	seen := make(map[string]bool, len(list))
 	for _, n := range list {
@@ -144,6 +231,7 @@ func (w *NodeWatcher) poll(ctx context.Context) {
 		}
 	}
 	w.ready = true
+	return after
 }
 
 // Snapshot — состояние на последний опрос.

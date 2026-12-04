@@ -80,7 +80,9 @@ const (
 	BotButton            = "bot.button"
 	NodeDown             = "node.down"
 	NodeUp               = "node.up"
-	SystemBroadcast      = "system.broadcast"
+	PanelDown            = "panel.down"
+	PanelUp              = "panel.up"
+	SystemBroadcast     = "system.broadcast"
 	SystemSync           = "system.sync"
 	AdminAction          = "admin.action"
 )
@@ -125,6 +127,7 @@ var typeCategory = map[string]string{
 	BotMessage: CategorySupport,
 
 	NodeDown: CategoryNodes, NodeUp: CategoryNodes,
+	PanelDown: CategoryNodes, PanelUp: CategoryNodes,
 
 	SystemBroadcast: CategoryAdmin, SystemSync: CategoryAdmin, AdminAction: CategoryAdmin,
 

@@ -24,6 +24,19 @@ import (
 // ErrNotFound is returned when the API responds with 404.
 var ErrNotFound = errors.New("not found")
 
+// APIError — панель ответила кодом 400 или выше. Текст такой же, как был у
+// обычной ошибки; статус нужен, чтобы отличить «токен не принят» (401, 403)
+// от «панель сломалась» (5xx).
+type APIError struct {
+	Status int
+	text   string
+}
+
+func (e *APIError) Error() string { return e.text }
+
+// HTTPStatus — код ответа панели.
+func (e *APIError) HTTPStatus() int { return e.Status }
+
 // ErrUserNotFound — в панели нет пользователя с данным telegram_id (пустой ответ поиска).
 var ErrUserNotFound = errors.New("user not found")
 
@@ -179,9 +192,9 @@ func (r *Client) doRequest(ctx context.Context, method, path string, body any) (
 	if resp.StatusCode >= 400 {
 		var apiErr apiErrorResponse
 		if json.Unmarshal(respBody, &apiErr) == nil && apiErr.Message != "" {
-			return respBody, resp.StatusCode, fmt.Errorf("API error %d: %s (code: %s)", resp.StatusCode, apiErr.Message, apiErr.ErrorCode)
+			return respBody, resp.StatusCode, &APIError{Status: resp.StatusCode, text: fmt.Sprintf("API error %d: %s (code: %s)", resp.StatusCode, apiErr.Message, apiErr.ErrorCode)}
 		}
-		return respBody, resp.StatusCode, fmt.Errorf("API error %d: %s", resp.StatusCode, string(respBody))
+		return respBody, resp.StatusCode, &APIError{Status: resp.StatusCode, text: fmt.Sprintf("API error %d: %s", resp.StatusCode, string(respBody))}
 	}
 
 	return respBody, resp.StatusCode, nil
