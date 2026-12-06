@@ -86,6 +86,8 @@ import type {
   AdminNodeInboundTreeDTO,
   AdminNodeUsageDTO,
   AdminNodeSessionsDTO,
+  AdminNodeGeocheckStartBody,
+  AdminNodeGeocheckResultDTO,
   AdminNodeAction,
   AdminInfraNodesDTO,
   AdminInfraProviderMetaDTO,
@@ -2287,6 +2289,11 @@ export const api = {
   adminNodeUsage: (uuid: string, p: { start: string; end: string; top: number }) =>
     request<AdminNodeUsageDTO>('GET', `/admin/nodes/${uuid}/usage?start=${p.start}&end=${p.end}&top=${p.top}`),
   adminNodeSessions: (uuid: string) => request<AdminNodeSessionsDTO>('GET', `/admin/nodes/${uuid}/sessions`),
+  /** GeoCheck: запуск отдаёт job_id, результат опрашивается отдельно (нода проверяет до минуты). */
+  adminNodeGeocheckStart: (uuid: string, body: AdminNodeGeocheckStartBody) =>
+    request<{ job_id: string }>('POST', `/admin/nodes/${uuid}/geocheck`, body),
+  adminNodeGeocheckResult: (uuid: string, jobId: string) =>
+    request<AdminNodeGeocheckResultDTO>('GET', `/admin/nodes/${uuid}/geocheck/${encodeURIComponent(jobId)}`),
   /** Сертификаты доменов: замок в списке нод — только отслеживаемые домены. */
   adminNodesCerts: () => request<AdminNodesCertsDTO>('GET', '/admin/nodes/certs'),
   adminNodeCerts: (uuid: string) => request<AdminNodeCertsDTO>('GET', `/admin/nodes/${uuid}/certs`),

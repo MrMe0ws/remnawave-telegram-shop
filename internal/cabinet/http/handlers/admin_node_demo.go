@@ -159,6 +159,7 @@ func demoDetail(n remnawave.NodeDetail) remnawave.NodeDetail {
 			Arch: "x64", Platform: "linux", CPUModel: d.cpuModel, CPUs: d.cpus, Kernel: d.kernel, Hostname: "node",
 			MemoryTotal: total, MemoryUsed: total * d.memPct / 100, UptimeSec: d.sysUptime,
 			Interface: d.iface, RxPerSec: d.rx, TxPerSec: d.tx, RxTotal: d.rxTotal, TxTotal: d.txTotal,
+			NetworkInterfaces: []string{d.iface, "eth1"},
 		}
 	case remnawave.NodeStateOffline, remnawave.NodeStateConnecting:
 		n.UsersOnline, n.XrayUptimeSec, n.XrayVersion, n.NodeVersion, n.System = 0, 0, "", "", nil

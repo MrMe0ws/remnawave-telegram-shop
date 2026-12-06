@@ -412,6 +412,7 @@ func Mount(ctx context.Context, mux *http.ServeMux, pool *pgxpool.Pool, paymentS
 	notificationsHandler := handlers.NewNotifications(linkRepo, notifySvc)
 	adminInfraHandler := handlers.NewAdminInfra(rw, infraBillingRepo)
 	adminNodesHandler := handlers.NewAdminNodes(rw)
+	adminNodesHandler.SetCustomers(customerRepo)
 	if rw != nil {
 		// Сертификаты доменов нод: оповещения шлёт фоновая проверка в main, окну они не нужны.
 		nodeCertStore := nodecert.NewStore(pool)

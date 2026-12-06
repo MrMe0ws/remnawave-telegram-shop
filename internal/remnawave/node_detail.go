@@ -85,6 +85,8 @@ type NodeSystem struct {
 	TxPerSec    float64
 	RxTotal     float64
 	TxTotal     float64
+	// NetworkInterfaces — сетевые интерфейсы ноды (eth0, eth1…): из них выбирают интерфейс для GeoCheck.
+	NetworkInterfaces []string
 }
 
 type nodeDetailWire struct {
@@ -136,6 +138,8 @@ type nodeDetailWire struct {
 			Hostname    string  `json:"hostname"`
 			Platform    string  `json:"platform"`
 			Release     string  `json:"release"`
+			// Панель 3.3+; в старых панелях поля нет.
+			NetworkInterfaces []string `json:"networkInterfaces"`
 		} `json:"info"`
 		Stats struct {
 			MemoryUsed float64 `json:"memoryUsed"`
@@ -239,6 +243,11 @@ func nodeDetailFromWire(n nodeDetailWire) NodeDetail {
 			MemoryTotal: n.System.Info.MemoryTotal,
 			MemoryUsed:  n.System.Stats.MemoryUsed,
 			UptimeSec:   int64(n.System.Stats.Uptime),
+		}
+		for _, name := range n.System.Info.NetworkInterfaces {
+			if name = strings.TrimSpace(name); name != "" {
+				s.NetworkInterfaces = append(s.NetworkInterfaces, name)
+			}
 		}
 		if i := n.System.Stats.Interface; i != nil {
 			s.Interface, s.RxPerSec, s.TxPerSec, s.RxTotal, s.TxTotal = i.Interface, i.RxBytesPerSec, i.TxBytesPerSec, i.RxTotal, i.TxTotal

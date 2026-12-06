@@ -689,8 +689,10 @@ func (h *AdminNodesHandler) usage(w http.ResponseWriter, r *http.Request, nodeID
 		http.Error(w, "failed to fetch usage", http.StatusBadGateway)
 		return
 	}
+	demoNames := false
 	if h.demo && len(u.TopUsers) == 0 {
 		u = demoUsage(nodeID, start, end, top)
+		demoNames = true
 	}
 	var total, peak float64
 	for _, v := range u.Sparkline {
@@ -709,10 +711,24 @@ func (h *AdminNodesHandler) usage(w http.ResponseWriter, r *http.Request, nodeID
 		Username   string  `json:"username"`
 		Color      string  `json:"color"`
 		TotalBytes float64 `json:"total_bytes"`
+		// CustomerID — клиент магазина, если имя из панели совпало с ним (иначе null).
+		CustomerID *int64 `json:"customer_id"`
 	}
+	names := make([]string, len(u.TopUsers))
+	for i, tu := range u.TopUsers {
+		names[i] = tu.Username
+	}
+	if demoNames {
+		h.demoUsageRealNames(r.Context(), names)
+	}
+	customerIDs := h.usageCustomerIDs(r.Context(), names)
 	users := make([]topUser, 0, len(u.TopUsers))
-	for _, tu := range u.TopUsers {
-		users = append(users, topUser{Username: tu.Username, Color: tu.Color, TotalBytes: tu.Total})
+	for i, tu := range u.TopUsers {
+		row := topUser{Username: names[i], Color: tu.Color, TotalBytes: tu.Total}
+		if id := customerIDs[i]; id > 0 {
+			row.CustomerID = &id
+		}
+		users = append(users, row)
 	}
 	spark := u.Sparkline
 	if spark == nil {

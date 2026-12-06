@@ -1,7 +1,8 @@
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { BarChart3 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { BarChart3, ChevronRight } from 'lucide-react'
 
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -140,26 +141,54 @@ export function UsagePanel({ nodeUuid, open, onClose }: { nodeUuid: string; open
               <PanelEmpty icon={BarChart3}>{t('admin.nodes.panels.usage.empty')}</PanelEmpty>
             ) : (
               <ul className="flex flex-col gap-2.5">
-                {data.top_users.map((u, i) => (
-                  <li key={`${u.username}-${i}`} className="rounded-[10px] border border-border/60 bg-muted/20 px-3 py-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: u.color || undefined }} aria-hidden />
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={u.username}>
-                        {u.username}
-                      </span>
-                      <span className="shrink-0 font-mono text-[13px] font-bold">{formatGiB(u.total_bytes)}</span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-border/80">
-                      <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${Math.max(2, (u.total_bytes / maxUser) * 100)}%`,
-                          backgroundColor: u.color || 'hsl(var(--primary))',
-                        }}
-                      />
-                    </div>
-                  </li>
-                ))}
+                {data.top_users.map((u, i) => {
+                  const body = (
+                    <>
+                      <div className="flex items-center gap-2.5">
+                        <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: u.color || undefined }} aria-hidden />
+                        <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={u.username}>
+                          {u.username}
+                        </span>
+                        <span className="shrink-0 font-mono text-[13px] font-bold">{formatGiB(u.total_bytes)}</span>
+                        <ChevronRight
+                          className={cn(
+                            '-mr-1 size-4 shrink-0 text-muted-foreground transition-transform',
+                            u.customer_id ? 'group-hover:translate-x-0.5 group-hover:text-foreground' : 'invisible',
+                          )}
+                          aria-hidden
+                        />
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-border/80">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${Math.max(2, (u.total_bytes / maxUser) * 100)}%`,
+                            backgroundColor: u.color || 'hsl(var(--primary))',
+                          }}
+                        />
+                      </div>
+                    </>
+                  )
+                  const card = 'block rounded-[10px] border border-border/60 bg-muted/20 px-3 py-2'
+                  return (
+                    <li key={`${u.username}-${i}`}>
+                      {u.customer_id ? (
+                        <Link
+                          to={`/admin/users/${u.customer_id}`}
+                          title={t('admin.nodes.panels.usage.openUser')}
+                          className={cn(
+                            card,
+                            'group transition-colors hover:border-border hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          )}
+                        >
+                          {body}
+                        </Link>
+                      ) : (
+                        <div className={card}>{body}</div>
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </div>

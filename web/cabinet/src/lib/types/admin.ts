@@ -1312,6 +1312,8 @@ export interface AdminNodeDetailDTO {
     tx_bytes_per_sec: number
     rx_total_bytes: number
     tx_total_bytes: number
+    /** Сетевые интерфейсы ноды (панель 3.3+): выбор интерфейса для GeoCheck. */
+    network_interfaces?: string[]
   } | null
 }
 
@@ -1431,11 +1433,86 @@ export interface AdminNodeUsageDTO {
   peak_bytes: number
   /** Байты по дням. */
   sparkline: number[]
-  top_users: { username: string; color: string; total_bytes: number }[]
+  /** customer_id — клиент магазина, если имя из панели с ним совпало; иначе null (строка без ссылки). */
+  top_users: { username: string; color: string; total_bytes: number; customer_id: number | null }[]
 }
 
 export interface AdminNodeSessionsDTO {
   users: { user_id: number; username?: string; ips: { ip: string; last_seen: string }[] }[]
+}
+
+/** GeoCheck ноды: запуск. ip и interface взаимоисключают друг друга; без них — маршрут по умолчанию. */
+export interface AdminNodeGeocheckStartBody {
+  ip?: string
+  interface?: string
+}
+
+/**
+ * Состояние GeoCheck. pending — нода ещё проверяет; done — есть отчёт; failed — не удалось (message — почему).
+ * image_svg — отчёт картинкой (SVG в base64, как его нарисовала нода); report — сырой отчёт ноды.
+ */
+export interface AdminNodeGeocheckResultDTO {
+  state: 'pending' | 'done' | 'failed'
+  message?: string
+  image_svg?: string
+  report?: GeocheckReport
+}
+
+/** Сырой отчёт geocheck (github.com/remnawave/geocheck, schema 1). Типизированы только поля, которые рисуем сами. */
+export interface GeocheckReport {
+  schema?: number
+  tool?: string
+  timestamp?: string
+  duration_ms?: number
+  identity?: { ipv4?: string; asn?: number; as_name?: string; org?: string; as_country?: string }
+  connectivity?: GeocheckConnectivity
+  [key: string]: unknown
+}
+
+export type GeocheckVerdict = 'direct' | 'peered' | 'transit' | 'detour' | 'intercepted' | 'failed' | string
+
+export interface GeocheckConnectivity {
+  icmp_available?: boolean
+  score?: number
+  latency_floor_ms?: number
+  breakdown?: Partial<Record<'direct' | 'peered' | 'transit' | 'detour' | 'intercepted' | 'failed', number>>
+  targets?: GeocheckTarget[]
+}
+
+export interface GeocheckTarget {
+  id: string
+  name: string
+  host?: string
+  resolved?: string
+  method?: string
+  anycast?: boolean
+  dest_asn?: number
+  dest_as_name?: string
+  verdict: GeocheckVerdict
+  score?: number
+  rtt_ms?: number
+  excess_ms?: number
+  jitter_ms?: number
+  /** Доля потерь 0..1. */
+  loss?: number
+  hops?: GeocheckHop[]
+  transits?: { asn: number; name: string; ttl: number }[]
+  notes?: string[]
+}
+
+export interface GeocheckHop {
+  ttl: number
+  addr?: string
+  host?: string
+  asn?: number
+  as_name?: string
+  sent?: number
+  recv?: number
+  /** Доля потерь 0..1. */
+  loss?: number
+  best_ms?: number
+  avg_ms?: number
+  worst_ms?: number
 }
 
 export interface AdminNodesDTO {

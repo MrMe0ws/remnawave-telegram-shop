@@ -3671,6 +3671,7 @@
             "badRange": "Start date is after the end date",
             "chart": "Traffic by day",
             "period": "Period",
+            "openUser": "Open user card",
             "presets": {
               "month": "This month",
               "d3": "3 days",
@@ -3704,6 +3705,80 @@
             "empty": "No active sessions on the node right now (or the node is offline)",
             "loading": "Asking the node for sessions…",
             "ago": "{{when}} ago"
+          }
+        },
+        "geocheck": {
+          "title": "GeoCheck",
+          "start": "Run check",
+          "back": "Back",
+          "retry": "Try again",
+          "rerun": "Run again",
+          "fullscreen": "Full screen",
+          "exitFullscreen": "Exit full screen",
+          "copy": "Copy image",
+          "download": "Download image",
+          "copied": "Report copied as an image",
+          "copyFailed": "Couldn't copy: the browser denied clipboard access",
+          "downloadFailed": "Couldn't save the image",
+          "zoomIn": "Zoom in",
+          "zoomOut": "Zoom out",
+          "zoomReset": "Fit to width",
+          "poweredBy": "Powered by GeoCheck",
+          "noImage": "The node didn't send an image report — see the Traceroute and JSON tabs.",
+          "mode": {
+            "default": "Default",
+            "ip": "IP address",
+            "interface": "Interface",
+            "defaultTitle": "Default",
+            "defaultHint": "The node will use its default outbound route.",
+            "ipTitle": "IP address",
+            "ipHint": "The check runs from this node address. Useful when the server has several IPs.",
+            "interfaceTitle": "Interface",
+            "interfaceHint": "The check runs through the selected network interface of the node.",
+            "auto": "Automatic",
+            "ipPlaceholder": "For example, 203.0.113.10",
+            "ipInvalid": "This doesn't look like an IP address",
+            "interfacePlaceholder": "Choose an interface"
+          },
+          "running": {
+            "title": "Running GeoCheck",
+            "text": "The node is checking connectivity, this usually takes up to a minute."
+          },
+          "errors": {
+            "title": "Check failed",
+            "unavailable": "GeoCheck is unavailable: it needs Remnawave panel and node 3.3 or newer.",
+            "rejected": "The panel rejected the check parameters. Check the IP address or interface.",
+            "generic": "Couldn't reach the panel. Please try again.",
+            "failed": "The node couldn't run the check. Make sure it is online.",
+            "timeout": "The node didn't answer within two and a half minutes. Please try again."
+          },
+          "tabs": {
+            "report": "Report",
+            "trace": "Traceroute",
+            "json": "JSON"
+          },
+          "json": {
+            "items_one": "{{count}} item",
+            "items_other": "{{count}} items"
+          },
+          "trace": {
+            "empty": "The report has no traceroute: the node couldn't check routes.",
+            "targets": "Targets",
+            "score": "Score",
+            "floor": "Floor",
+            "rtt": "RTT",
+            "excess": "Excess",
+            "jitter": "Jitter",
+            "loss": "Loss",
+            "hops": "Hops"
+          },
+          "verdict": {
+            "direct": "direct",
+            "peered": "peered",
+            "transit": "transit",
+            "detour": "detour",
+            "intercepted": "intercepted",
+            "failed": "failed"
           }
         },
         "detail": {

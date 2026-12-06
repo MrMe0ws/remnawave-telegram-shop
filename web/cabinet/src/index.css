@@ -6099,6 +6099,18 @@ html:not([data-cabinet-decor="nebula"]) .cabinet-nav-link:hover {
   .admin-pop, .admin-fade, .admin-expand { animation: none; }
 }
 
+/* GeoCheck: глобус на время проверки покачивается; меридианы крутит SMIL внутри SVG. */
+.geocheck-globe-float {
+  animation: geocheck-float 3s ease-in-out infinite;
+}
+@keyframes geocheck-float {
+  0%, 100% { transform: translateY(0) rotate(-8deg); }
+  50% { transform: translateY(-6px) rotate(-8deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .geocheck-globe-float { animation: none; }
+}
+
 /*
  * «Первые шаги» нового админа. Блик — как у «Подключить устройство»
  * (.cabinet-attn-sheen), но тише и реже: на широкой карточке яркая полоса

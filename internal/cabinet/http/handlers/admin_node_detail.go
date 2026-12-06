@@ -34,6 +34,8 @@ type adminNodeSystemDTO struct {
 	TxPerSec    float64 `json:"tx_bytes_per_sec"`
 	RxTotal     float64 `json:"rx_total_bytes"`
 	TxTotal     float64 `json:"tx_total_bytes"`
+	// NetworkInterfaces — для выбора интерфейса в GeoCheck; пустой список, если панель не прислала.
+	NetworkInterfaces []string `json:"network_interfaces"`
 }
 
 type adminNodeIPDTO struct {
@@ -113,6 +115,7 @@ func nodeDetailToDTO(n remnawave.NodeDetail) adminNodeDetailDTO {
 			Arch: s.Arch, Platform: s.Platform, CPUModel: s.CPUModel, CPUs: s.CPUs, Kernel: s.Kernel, Hostname: s.Hostname,
 			MemoryTotal: s.MemoryTotal, MemoryUsed: s.MemoryUsed, UptimeSec: s.UptimeSec,
 			Interface: s.Interface, RxPerSec: s.RxPerSec, TxPerSec: s.TxPerSec, RxTotal: s.RxTotal, TxTotal: s.TxTotal,
+			NetworkInterfaces: append([]string{}, s.NetworkInterfaces...),
 		}
 	}
 	return d
@@ -132,6 +135,8 @@ func (h *AdminNodesHandler) invalidate() {
 //	PATCH  /admin/nodes/{uuid}                 — правка полей
 //	GET    /admin/nodes/{uuid}/{secret-key|metadata|hosts|inbound-tree|usage|sessions}
 //	*      /admin/nodes/{uuid}/certs[/check|/unhide] — сертификаты доменов (admin_node_certs.go)
+//	POST   /admin/nodes/{uuid}/geocheck         — запустить GeoCheck (admin_node_geocheck.go)
+//	GET    /admin/nodes/{uuid}/geocheck/{jobId} — состояние и отчёт GeoCheck
 //
 // Все изменения пишутся в журнал: кто из админов что сделал с какой нодой.
 func (h *AdminNodesHandler) Item(w http.ResponseWriter, r *http.Request) {
@@ -195,6 +200,12 @@ func (h *AdminNodesHandler) Item(w http.ResponseWriter, r *http.Request) {
 			sub = parts[2]
 		}
 		h.nodeCerts(w, r, nodeID, sub)
+
+	case len(parts) == 2 && parts[1] == "geocheck" && r.Method == http.MethodPost:
+		h.startGeocheck(w, r, nodeID)
+
+	case len(parts) == 3 && parts[1] == "geocheck" && r.Method == http.MethodGet:
+		h.geocheckResult(w, r, nodeID, parts[2])
 
 	case len(parts) == 2 && r.Method == http.MethodGet:
 		switch parts[1] {

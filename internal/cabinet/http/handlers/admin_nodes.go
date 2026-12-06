@@ -29,6 +29,9 @@ type AdminNodesHandler struct {
 	// certs/certStore — «Сертификаты» в окне ноды (admin_node_certs.go).
 	certs     *nodecert.Service
 	certStore *nodecert.Store
+
+	// customers — ссылки со «Статистики использования» на карточку клиента (admin_node_usage_link.go).
+	customers usageCustomers
 }
 
 func NewAdminNodes(rw *remnawave.Client) *AdminNodesHandler {

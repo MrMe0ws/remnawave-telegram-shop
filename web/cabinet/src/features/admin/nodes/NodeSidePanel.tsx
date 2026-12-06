@@ -9,8 +9,37 @@ import { adminSectionIconAccentClassNames, type AdminSectionIconAccent } from '.
 
 const ANIM_MS = 220
 
-/** Открытые панели в порядке открытия: Esc и затемнение относятся только к верхней. */
+/** Открытые слои над окном ноды в порядке открытия: Esc относится только к верхнему. */
 const openStack: symbol[] = []
+
+/**
+ * Esc для слоя поверх окна ноды (боковая панель, окно GeoCheck). Окно ноды — AdminModal на z-[200]
+ * со своим Esc на всплытии, поэтому ловим в фазе перехвата и гасим событие: иначе один Esc закрыл бы
+ * и слой, и окно под ним. Из нескольких открытых слоёв реагирует только верхний.
+ */
+export function useTopLayerEscape(open: boolean, onClose: () => void) {
+  // Обработчик берём из ref, чтобы смена onClose между рендерами не переставляла слой в стеке.
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  useEffect(() => {
+    if (!open) return
+    const id = Symbol('node-layer')
+    openStack.push(id)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      // Нижние слои молчат и не гасят событие, чтобы оно дошло до верхнего.
+      if (openStack[openStack.length - 1] !== id) return
+      e.stopImmediatePropagation()
+      closeRef.current()
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('keydown', onKey, true)
+      const i = openStack.indexOf(id)
+      if (i >= 0) openStack.splice(i, 1)
+    }
+  }, [open])
+}
 
 /**
  * Боковая панель справа поверх окна ноды (хосты, инбаунды, статистика, сессии, профили).
@@ -67,27 +96,7 @@ export function NodeSidePanel({
     return () => window.clearTimeout(id)
   }, [open])
 
-  // Обработчик берём из ref, чтобы смена onClose между рендерами не переставляла панель в стеке.
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
-  useEffect(() => {
-    if (!open) return
-    const id = Symbol('side-panel')
-    openStack.push(id)
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      // Реагирует только верхняя панель; нижние молчат и не гасят событие, чтобы оно дошло до верхней.
-      if (openStack[openStack.length - 1] !== id) return
-      e.stopImmediatePropagation()
-      closeRef.current()
-    }
-    document.addEventListener('keydown', onKey, true)
-    return () => {
-      document.removeEventListener('keydown', onKey, true)
-      const i = openStack.indexOf(id)
-      if (i >= 0) openStack.splice(i, 1)
-    }
-  }, [open])
+  useTopLayerEscape(open, onClose)
 
   // Пока панель уезжает, родитель уже мог сбросить данные: показываем то, что было на экране.
   const live = { title, children, footer, headerAction, Icon }

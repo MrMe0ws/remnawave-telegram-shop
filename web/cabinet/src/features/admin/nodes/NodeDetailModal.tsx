@@ -58,6 +58,8 @@ import { FaviconImg, FormField, IconInput, MultiplierStepper, TagsInput, TEXTARE
 import { faviconSrcFromUrl } from '../utils/normalizeUrl'
 import { NodeProfilesPanel } from './NodeProfilesPanel'
 import { NodeSidePanels, type NodeSidePanelKind } from './NodeSidePanels'
+import { GeocheckIcon } from './geocheck/GeocheckIcon'
+import { GeocheckModal } from './geocheck/GeocheckModal'
 import { buildPatch, sameDraft, toDraft, validateDraft, type NodeDraft } from './nodeForm'
 import { useHoverTip } from './HoverTip'
 import { NodeCertsSection } from './NodeCerts'
@@ -116,19 +118,17 @@ const PANEL_TONE = {
   sky: 'border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:bg-sky-500/20',
 } as const
 
-/** Значок-кнопка в «Подробностях»: открывает боковую панель. */
+/** Значок-кнопка в «Подробностях»: открывает боковую панель или окно (GeoCheck). */
 function PanelButton({
-  kind,
   icon: Icon,
   tone,
   title,
-  onOpen,
+  onClick,
 }: {
-  kind: NodeSidePanelKind
   icon: LucideIcon
   tone: keyof typeof PANEL_TONE
   title: string
-  onOpen: (k: NodeSidePanelKind) => void
+  onClick: () => void
 }) {
   const { handlers, tip } = useHoverTip(title)
   return (
@@ -136,7 +136,7 @@ function PanelButton({
       type="button"
       aria-label={title}
       {...handlers}
-      onClick={() => onOpen(kind)}
+      onClick={onClick}
       className={cn('flex size-9 items-center justify-center rounded-[9px] border transition-colors', PANEL_TONE[tone])}
     >
       <Icon className="size-4" aria-hidden />
@@ -392,12 +392,14 @@ export function NodeDetailModal({ uuid, onClose }: { uuid: string | null; onClos
   // ---- Metadata, боковые панели ----
   const [panel, setPanel] = useState<NodeSidePanelKind | null>(null)
   const [profilesOpen, setProfilesOpen] = useState(false)
+  const [geocheckOpen, setGeocheckOpen] = useState(false)
   useEffect(() => {
     if (uuid) return
     setSecret(null)
     setSecretShown(false)
     setPanel(null)
     setProfilesOpen(false)
+    setGeocheckOpen(false)
     setDiscardAsk(false)
   }, [uuid])
 
@@ -537,11 +539,12 @@ export function NodeDetailModal({ uuid, onClose }: { uuid: string | null; onClos
                 <div className="mb-4 flex items-center justify-end gap-2">
                   <MetadataBadge label={t('admin.nodes.detail.metadata')} />
                   <span className="mx-0.5 h-5 w-px bg-border" />
-                  <PanelButton kind="hosts" icon={ServerCog} tone="cyan" title={t('admin.nodes.detail.hosts')} onOpen={setPanel} />
-                  <PanelButton kind="tree" icon={Network} tone="emerald" title={t('admin.nodes.detail.inbounds')} onOpen={setPanel} />
+                  <PanelButton icon={ServerCog} tone="cyan" title={t('admin.nodes.detail.hosts')} onClick={() => setPanel('hosts')} />
+                  <PanelButton icon={Network} tone="emerald" title={t('admin.nodes.detail.inbounds')} onClick={() => setPanel('tree')} />
                   <span className="mx-0.5 h-5 w-px bg-border" />
-                  <PanelButton kind="usage" icon={BarChart3} tone="indigo" title={t('admin.nodes.detail.usage')} onOpen={setPanel} />
-                  <PanelButton kind="sessions" icon={Users} tone="sky" title={t('admin.nodes.detail.sessions')} onOpen={setPanel} />
+                  <PanelButton icon={GeocheckIcon} tone="indigo" title={t('admin.nodes.geocheck.title')} onClick={() => setGeocheckOpen(true)} />
+                  <PanelButton icon={BarChart3} tone="indigo" title={t('admin.nodes.detail.usage')} onClick={() => setPanel('usage')} />
+                  <PanelButton icon={Users} tone="sky" title={t('admin.nodes.detail.sessions')} onClick={() => setPanel('sessions')} />
                 </div>
 
                 <div className="flex items-baseline justify-between font-mono">
@@ -943,6 +946,15 @@ export function NodeDetailModal({ uuid, onClose }: { uuid: string | null; onClos
 
       {uuid && <NodeSidePanels nodeUuid={uuid} panel={panel} onClose={() => setPanel(null)} />}
       <NodeProfilesPanel open={profilesOpen && !!node} onClose={() => setProfilesOpen(false)} node={node} />
+      {uuid && (
+        <GeocheckModal
+          open={geocheckOpen && !!node}
+          onClose={() => setGeocheckOpen(false)}
+          nodeUuid={uuid}
+          nodeName={node?.name ?? ''}
+          interfaces={node?.system?.network_interfaces ?? []}
+        />
+      )}
 
       <AdminConfirmModal
         open={discardAsk}
