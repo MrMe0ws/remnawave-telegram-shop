@@ -239,14 +239,12 @@ func (s *LifecycleService) sendWinbackNotify(ctx context.Context, candidate Winb
 	}
 
 	daysExpired := int(time.Since(candidate.ExpireAt).Hours() / 24)
-	loyaltyCap := config.LoyaltyMaxTotalDiscountPercent()
 	timeLeft := s.formatTimeLeft(finalDiscount.ExpiresAt, candidate.Language)
 
 	text := fmt.Sprintf(
 		s.tm.GetText(candidate.Language, "lifecycle_winback"),
 		daysExpired,
 		finalDiscount.Percent,
-		loyaltyCap,
 		timeLeft,
 	)
 
