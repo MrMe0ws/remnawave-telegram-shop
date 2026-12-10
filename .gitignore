@@ -385,3 +385,6 @@ remnawave-bedolaga-telegram-bot-main
 
 # Черновые HTML-макеты для обсуждения дизайна — в код не входят
 .claude/mockups/
+
+# Тексты и гайды подключения под Meows VPN (локально, нейтральные — в translations/)
+/data/
