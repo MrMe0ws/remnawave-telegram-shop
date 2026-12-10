@@ -16,6 +16,8 @@ import { BROADCAST_LINK_KEYS, broadcastLinkLabelKey } from '../utils/broadcastLi
 
 type Item = AdminBroadcastHistoryItemDTO
 
+const EXPIRING_AUDIENCE = 'expiring'
+
 /** Разметка для предпросмотра: текст из Telegram-админки хранится без неё. */
 export function broadcastItemHtml(item: Item): string {
   if (item.parse_mode === 'HTML') return item.text
@@ -61,8 +63,14 @@ function formatDuration(item: Item, t: TFunction): string | null {
   return t('admin.broadcast.history.durationMin', { m: Math.floor(sec / 60), s: sec % 60 })
 }
 
-function audienceText(item: Item, audienceLabels: Record<string, string>) {
-  return item.audiences.map((a) => audienceLabels[a] ?? a).join(', ')
+function audienceText(item: Item, audienceLabels: Record<string, string>, t: TFunction) {
+  return item.audiences
+    .map((a) =>
+      a === EXPIRING_AUDIENCE && item.expiring_days != null
+        ? t('admin.broadcast.expiring.summary', { count: item.expiring_days })
+        : (audienceLabels[a] ?? a),
+    )
+    .join(', ')
 }
 
 /** Рассылка ушла только в кабинет: счётчики Telegram у неё нулевые и ничего не говорят. */
@@ -230,7 +238,7 @@ export function BroadcastResultCard({
             {t(`admin.broadcast.history.resultTitle.${item.status}`)} · {when.time}
           </p>
           <p className="truncate text-xs text-muted-foreground">
-            {audienceText(item, audienceLabels)}
+            {audienceText(item, audienceLabels, t)}
             {duration ? ` · ${duration}` : ''}
           </p>
         </div>
@@ -364,7 +372,7 @@ export function BroadcastHistoryList({
                   </span>
                 </span>
                 <span className="truncate text-sm font-semibold">{itemTitle(item, t)}</span>
-                <span className="truncate text-xs text-muted-foreground">{audienceText(item, audienceLabels)}</span>
+                <span className="truncate text-xs text-muted-foreground">{audienceText(item, audienceLabels, t)}</span>
                 {cabinetOnly(item) ? (
                   <CabinetLine item={item} />
                 ) : (
@@ -418,7 +426,7 @@ export function BroadcastHistoryList({
                   )}
                 </td>
                 <td className="max-w-[14rem] px-4 py-3 text-muted-foreground">
-                  <span className="line-clamp-2">{audienceText(item, audienceLabels)}</span>
+                  <span className="line-clamp-2">{audienceText(item, audienceLabels, t)}</span>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums">
                   {cabinetOnly(item) ? (
@@ -582,7 +590,7 @@ export function BroadcastHistoryDetail({
 
         <dl className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
           <dt className="text-muted-foreground">{t('admin.broadcast.audienceTitle')}</dt>
-          <dd className="font-semibold">{audienceText(item, audienceLabels)}</dd>
+          <dd className="font-semibold">{audienceText(item, audienceLabels, t)}</dd>
           <dt className="text-muted-foreground">{t('admin.broadcast.buttonsTitle')}</dt>
           <dd className="font-semibold">{buttonLabels.length ? buttonLabels.join(', ') : t('admin.broadcast.buttons.none')}</dd>
           <dt className="text-muted-foreground">{t('admin.broadcast.attachment')}</dt>

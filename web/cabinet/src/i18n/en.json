@@ -3256,6 +3256,17 @@
         "audienceIncluded": "included",
         "audienceIncludedHint": "Already part of “{{parent}}”",
         "audienceMultiHint": "You can pick several. Someone in two audiences at once gets the message once.",
+        "expiring": {
+          "label": "Subscription ends no later than in",
+          "unit_one": "day",
+          "unit_other": "days",
+          "hint_one": "Today and the next {{count}} day. Already ended ones are in “Inactive”.",
+          "hint_other": "Today and the next {{count}} days. Already ended ones are in “Inactive”.",
+          "invalid": "From {{min}} to {{max}} days",
+          "summary": "Expiring ≤ {{count}} d",
+          "decrease": "One day less",
+          "increase": "One day more"
+        },
         "audienceTestAlone": "The test goes to you only, so it can't be combined with other audiences.",
         "recipients": "Recipients",
         "audience": {
@@ -3264,12 +3275,14 @@
           "activeAll": "All active",
           "activePaid": "Active paid",
           "activeTrial": "Active trial",
+          "expiring": "Expiring",
           "inactiveAll": "All inactive",
           "inactivePaid": "Inactive paid",
           "inactiveTrial": "Inactive trial"
         },
         "audienceGroup": {
           "active": "Active subscription",
+          "expiring": "Expiring soon",
           "inactive": "Subscription ended",
           "other": "Other",
           "common": "Everyone and testing"

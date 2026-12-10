@@ -43,7 +43,7 @@ func TestBroadcastSendReqResolveAudiences(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			got, ok := tc.req.resolveAudiences(rec)
+			got, _, ok := tc.req.resolveAudiences(rec)
 			if tc.wantCode != 0 {
 				if ok || rec.Code != tc.wantCode {
 					t.Fatalf("ok=%v code=%d, want code %d", ok, rec.Code, tc.wantCode)
@@ -107,5 +107,71 @@ func TestRecipientMediaFallsBackToDocument(t *testing.T) {
 	req.Media.Kind = string(broadcast.MediaVideo)
 	if got := req.recipientMedia().Kind; got != broadcast.MediaVideo {
 		t.Errorf("video kind => %q", got)
+	}
+}
+
+func TestBroadcastSendReqExpiringDays(t *testing.T) {
+	ptr := func(v int) *int { return &v }
+	cases := []struct {
+		name     string
+		req      broadcastSendReq
+		want     *int
+		wantCode int
+	}{
+		{name: "по умолчанию 7", req: broadcastSendReq{Audiences: []string{"expiring"}}, want: ptr(7)},
+		{name: "заданное", req: broadcastSendReq{Audiences: []string{"expiring"}, ExpiringDays: ptr(14)}, want: ptr(14)},
+		{name: "граница 365", req: broadcastSendReq{Audiences: []string{"expiring"}, ExpiringDays: ptr(365)}, want: ptr(365)},
+		{name: "ноль", req: broadcastSendReq{Audiences: []string{"expiring"}, ExpiringDays: ptr(0)}, wantCode: http.StatusBadRequest},
+		{name: "больше года", req: broadcastSendReq{Audiences: []string{"expiring"}, ExpiringDays: ptr(366)}, wantCode: http.StatusBadRequest},
+		{name: "отрицательное", req: broadcastSendReq{Audiences: []string{"expiring"}, ExpiringDays: ptr(-1)}, wantCode: http.StatusBadRequest},
+		// Сегмента нет — поле игнорируется, даже кривое.
+		{name: "без сегмента", req: broadcastSendReq{Audiences: []string{"active_paid"}, ExpiringDays: ptr(9999)}},
+		{name: "поглощён родителем", req: broadcastSendReq{Audiences: []string{"expiring", "active_all"}, ExpiringDays: ptr(0)}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			_, got, ok := tc.req.resolveAudiences(rec)
+			if tc.wantCode != 0 {
+				if ok || rec.Code != tc.wantCode {
+					t.Fatalf("ok=%v code=%d, want code %d", ok, rec.Code, tc.wantCode)
+				}
+				return
+			}
+			if !ok {
+				t.Fatalf("unexpected error %d: %s", rec.Code, rec.Body.String())
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("got %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestParseExpiringDaysQuery(t *testing.T) {
+	cases := []struct {
+		query    string
+		want     int
+		wantCode int
+	}{
+		{query: "", want: 7},
+		{query: "?expiring_days=30", want: 30},
+		{query: "?expiring_days=0", wantCode: http.StatusBadRequest},
+		{query: "?expiring_days=400", wantCode: http.StatusBadRequest},
+		{query: "?expiring_days=abc", wantCode: http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/cabinet/api/admin/broadcast/audiences"+tc.query, nil)
+		got, ok := parseExpiringDaysQuery(rec, req)
+		if tc.wantCode != 0 {
+			if ok || rec.Code != tc.wantCode {
+				t.Fatalf("%q: ok=%v code=%d, want code %d", tc.query, ok, rec.Code, tc.wantCode)
+			}
+			continue
+		}
+		if !ok || got != tc.want {
+			t.Fatalf("%q: got %d ok=%v, want %d", tc.query, got, ok, tc.want)
+		}
 	}
 }

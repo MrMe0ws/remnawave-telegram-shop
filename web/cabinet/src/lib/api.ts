@@ -2203,14 +2203,20 @@ export const api = {
   adminLoyaltyDeleteTier: (id: number) => request<AdminOkDTO>('DELETE', `/admin/loyalty/tiers/${id}`),
   adminLoyaltyRecalc: () => request<AdminOkDTO>('POST', '/admin/loyalty/recalc'),
 
-  adminBroadcastAudiences: () =>
-    request<{ audiences: AdminBroadcastAudienceDTO[] }>('GET', '/admin/broadcast/audiences'),
+  /** expiringDays — окно сегмента «Истекающие» для его счётчика (по умолчанию на сервере 7). */
+  adminBroadcastAudiences: (expiringDays?: number) =>
+    request<{ audiences: AdminBroadcastAudienceDTO[] }>(
+      'GET',
+      expiringDays ? `/admin/broadcast/audiences?expiring_days=${expiringDays}` : '/admin/broadcast/audiences',
+    ),
   adminBroadcastTariffs: () =>
     request<{ tariffs: { id: number; name: string; slug: string }[] }>('GET', '/admin/broadcast/tariffs'),
   adminBroadcastPreview: (body: {
     /** Выбранные сегменты; сервер считает людей без повторов. */
     audiences: string[]
     tariff_id?: number | null
+    /** Окно «Истекающих», 1..365; нужно, только если этот сегмент выбран. */
+    expiring_days?: number
     text?: string
   }) => request<AdminBroadcastPreviewDTO>('POST', '/admin/broadcast/preview', body),
   adminBroadcastUploadMedia: async (file: File): Promise<AdminBroadcastMediaDTO> => {
@@ -2238,6 +2244,8 @@ export const api = {
     /** Выбранные сегменты; человек из нескольких получит сообщение один раз. */
     audiences: string[]
     tariff_id?: number | null
+    /** Окно «Истекающих», 1..365; нужно, только если этот сегмент выбран. */
+    expiring_days?: number
     text: string
     buttons?: {
       buy?: boolean

@@ -18,9 +18,16 @@ export interface BroadcastDraft {
   html: string
   audiences: string[]
   tariffId: number | null
+  /** Окно сегмента «Истекающие», в днях. */
+  expiringDays: number
   buttons: BroadcastButtonsState
   media: { file_id: string; kind: AdminBroadcastMediaKind; name: string } | null
 }
+
+/** Окно «Истекающих»: те же границы, что на бэкенде (BroadcastExpiringDays*). */
+export const EXPIRING_DAYS_DEFAULT = 7
+export const EXPIRING_DAYS_MIN = 1
+export const EXPIRING_DAYS_MAX = 365
 
 const STORAGE_KEY = 'admin-broadcast-draft-v1'
 const MEDIA_KINDS: AdminBroadcastMediaKind[] = ['photo', 'video', 'document']
@@ -65,6 +72,13 @@ export function loadBroadcastDraft(): BroadcastDraft | null {
         ? parsed.audiences.filter((a): a is string => typeof a === 'string')
         : [],
       tariffId: typeof parsed.tariffId === 'number' ? parsed.tariffId : null,
+      expiringDays:
+        typeof parsed.expiringDays === 'number' &&
+        Number.isInteger(parsed.expiringDays) &&
+        parsed.expiringDays >= EXPIRING_DAYS_MIN &&
+        parsed.expiringDays <= EXPIRING_DAYS_MAX
+          ? parsed.expiringDays
+          : EXPIRING_DAYS_DEFAULT,
       buttons: normalizeBroadcastButtons(parsed.buttons),
       media:
         media &&

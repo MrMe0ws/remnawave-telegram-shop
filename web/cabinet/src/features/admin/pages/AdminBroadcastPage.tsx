@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   AlertTriangle,
@@ -45,6 +45,7 @@ import { BROADCAST_LINK_KEYS, broadcastLinkLabelKey } from '../utils/broadcastLi
 import { telegramTextLength } from '../utils/telegramHtml'
 import {
   clearBroadcastDraft,
+  EXPIRING_DAYS_DEFAULT,
   loadBroadcastDraft,
   normalizeBroadcastButtons,
   saveBroadcastDraft,
@@ -90,10 +91,32 @@ const defaultButtons: BroadcastButtonsState = {
   links: [],
 }
 
-function useAudiences() {
+/**
+ * Значение, которое следует за исходным с задержкой: пока админ жмёт «+» или
+ * печатает число, на сервер уходит не каждое промежуточное, а последнее.
+ */
+function useDebounced<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(value), delayMs)
+    return () => window.clearTimeout(timer)
+  }, [value, delayMs])
+  return debounced
+}
+
+const EXPIRING_AUDIENCE = 'expiring'
+const EXPIRING_DEBOUNCE_MS = 400
+
+/*
+ * Счётчик «Истекающих» зависит от окна, поэтому окно — часть ключа. Прежний
+ * ответ остаётся на экране, пока приходит новый: иначе при каждом «+» весь
+ * список аудиторий сворачивался бы в спиннер.
+ */
+function useAudiences(expiringDays: number) {
   return useQuery<{ audiences: AudienceItem[] }>({
-    queryKey: ['admin-broadcast-audiences'],
-    queryFn: () => api.adminBroadcastAudiences(),
+    queryKey: ['admin-broadcast-audiences', expiringDays],
+    queryFn: () => api.adminBroadcastAudiences(expiringDays),
+    placeholderData: keepPreviousData,
   })
 }
 
@@ -112,10 +135,15 @@ function useBroadcastTariffs(enabled: boolean) {
  * раньше для этого была отдельная кнопка «Предпросмотр», и до подтверждения
  * отправки админ не знал, скольким людям уйдёт сообщение.
  */
-function useRecipientCount(audiences: string[], tariffId: number | null) {
+function useRecipientCount(audiences: string[], tariffId: number | null, expiringDays: number | null) {
   return useQuery({
-    queryKey: ['admin-broadcast-count', audiences, tariffId],
-    queryFn: () => api.adminBroadcastPreview({ audiences, tariff_id: tariffId }),
+    queryKey: ['admin-broadcast-count', audiences, tariffId, expiringDays],
+    queryFn: () =>
+      api.adminBroadcastPreview({
+        audiences,
+        tariff_id: tariffId,
+        ...(expiringDays !== null && { expiring_days: expiringDays }),
+      }),
     enabled: audiences.length > 0,
     staleTime: 30_000,
   })
@@ -161,10 +189,12 @@ export default function AdminBroadcastPage() {
   const queryClient = useQueryClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { data: bootstrap } = useAdminBootstrap()
-  const { data, isLoading } = useAudiences()
-
   // Черновик читается один раз: дальше форма — источник правды, а хранилище догоняет её.
   const [draft] = useState(loadBroadcastDraft)
+  // Окно «Истекающих»: в состоянии всегда допустимое число, недопустимый ввод держит само поле.
+  const [expiringDays, setExpiringDays] = useState(draft?.expiringDays ?? EXPIRING_DAYS_DEFAULT)
+  const debouncedExpiringDays = useDebounced(expiringDays, EXPIRING_DEBOUNCE_MS)
+  const { data, isLoading } = useAudiences(debouncedExpiringDays)
   const [selectedAudiences, setSelectedAudiences] = useState<string[]>(
     draft?.audiences.length ? draft.audiences : ['active_all'],
   )
@@ -226,10 +256,18 @@ export default function AdminBroadcastPage() {
   const { data: tariffsData } = useBroadcastTariffs(isTariffsMode)
   const hasAudience = selectedAudiences.length > 0
   const hasPaidAudience = selectedAudiences.some((aud) => PAID_AUDIENCES.includes(aud))
-  const { data: countData, isFetching: countLoading } = useRecipientCount(selectedAudiences, selectedTariff)
+  const hasExpiring = selectedAudiences.includes(EXPIRING_AUDIENCE)
+  const { data: countData, isFetching: countFetching } = useRecipientCount(
+    selectedAudiences,
+    selectedTariff,
+    hasExpiring ? debouncedExpiringDays : null,
+  )
+  // Окно только что сменили, а запрос с ним ещё не ушёл: число на экране было бы от прежнего окна.
+  const countStale = hasExpiring && debouncedExpiringDays !== expiringDays
+  const countLoading = countFetching || countStale
 
-  const recipientCount = hasAudience ? (countData?.recipient_count ?? null) : 0
-  const cabinetCount = hasAudience ? (countData?.cabinet_count ?? null) : 0
+  const recipientCount = hasAudience ? (countStale ? null : (countData?.recipient_count ?? null)) : 0
+  const cabinetCount = hasAudience ? (countStale ? null : (countData?.cabinet_count ?? null)) : 0
   const hasContent = Boolean(html.trim() || media)
   const hasChannel = toTelegram || toCabinet
   // Один кабинет без текста — пустое уведомление: вложения он пока не показывает.
@@ -275,6 +313,7 @@ export default function AdminBroadcastPage() {
       api.adminBroadcastSend({
         audiences: selectedAudiences,
         tariff_id: selectedTariff,
+        ...(hasExpiring && { expiring_days: expiringDays }),
         text: html,
         buttons,
         media: media ? { file_id: media.file_id, kind: media.kind, name: media.name } : null,
@@ -312,11 +351,17 @@ export default function AdminBroadcastPage() {
     active_all: t('admin.broadcast.audience.activeAll'),
     active_paid: t('admin.broadcast.audience.activePaid'),
     active_trial: t('admin.broadcast.audience.activeTrial'),
+    expiring: t('admin.broadcast.audience.expiring'),
     inactive_all: t('admin.broadcast.audience.inactiveAll'),
     inactive_paid: t('admin.broadcast.audience.inactivePaid'),
     inactive_trial: t('admin.broadcast.audience.inactiveTrial'),
   }
-  const selectedAudienceLabels = selectedAudiences.map((aud) => audienceLabels[aud] ?? aud)
+  // В сводке и подтверждении «Истекающие» подписаны окном: сегмент без него ничего не говорит.
+  const selectedAudienceLabels = selectedAudiences.map((aud) =>
+    aud === EXPIRING_AUDIENCE
+      ? t('admin.broadcast.expiring.summary', { count: expiringDays })
+      : (audienceLabels[aud] ?? aud),
+  )
 
   const selectedButtonLabels = [
     buttons.buy ? t('admin.broadcast.buttons.buy') : null,
@@ -337,6 +382,7 @@ export default function AdminBroadcastPage() {
     setResetKey((v) => v + 1)
     setSelectedAudiences(item.audiences.length ? item.audiences : ['active_all'])
     setSelectedTariff(item.tariff_id)
+    setExpiringDays(item.expiring_days ?? EXPIRING_DAYS_DEFAULT)
     setButtons(normalizeBroadcastButtons(item.buttons))
     if (media?.previewUrl) URL.revokeObjectURL(media.previewUrl)
     setMedia(
@@ -398,13 +444,14 @@ export default function AdminBroadcastPage() {
           html,
           audiences: selectedAudiences,
           tariffId: selectedTariff,
+          expiringDays,
           buttons,
           media: media ? { file_id: media.file_id, kind: media.kind, name: media.name } : null,
         }) && hasContent,
       )
     }, 500)
     return () => window.clearTimeout(timer)
-  }, [html, selectedAudiences, selectedTariff, buttons, media, hasContent])
+  }, [html, selectedAudiences, selectedTariff, expiringDays, buttons, media, hasContent])
 
   const preview = (
     <div className="rounded-lg border border-border/50 bg-card">
@@ -570,6 +617,8 @@ export default function AdminBroadcastPage() {
               }}
               audienceLabels={audienceLabels}
               recipientCount={countLoading ? null : recipientCount}
+              expiringDays={expiringDays}
+              onExpiringDaysChange={setExpiringDays}
             >
               {isTariffsMode && hasPaidAudience && (
                 <>

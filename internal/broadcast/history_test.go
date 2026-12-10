@@ -19,7 +19,7 @@ func TestHistoryRecordButtonsUseCabinetKeys(t *testing.T) {
 		Media:     &Media{FileID: "AgAC", Kind: MediaPhoto},
 		Buttons:   RecipientButtons{Connect: true, ShareReferral: true, Links: []string{"tariffs"}},
 	}
-	rec := HistoryRecord(database.BroadcastSourceCabinet, []string{"active_all"}, nil, msg, "nl.png")
+	rec := HistoryRecord(database.BroadcastSourceCabinet, []string{"active_all"}, nil, nil, msg, "nl.png")
 
 	var got map[string]any
 	if err := json.Unmarshal(rec.Buttons, &got); err != nil {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Check,
@@ -7,7 +7,10 @@ import {
   CreditCard,
   FlaskConical,
   Gift,
+  Hourglass,
+  Minus,
   Moon,
+  Plus,
   UserCheck,
   UserX,
   Users,
@@ -15,6 +18,8 @@ import {
 } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
+
+import { EXPIRING_DAYS_MAX, EXPIRING_DAYS_MIN } from '../utils/broadcastDraft'
 
 interface AudienceItem {
   audience: string
@@ -30,11 +35,15 @@ interface BroadcastAudienceSelectorProps {
   audienceLabels: Record<string, string>
   /** Число людей без повторов — его считает сервер, сложить счётчики строк нельзя. */
   recipientCount: number | null
+  /** Окно сегмента «Истекающие», в днях: всегда допустимое значение 1..365. */
+  expiringDays: number
+  onExpiringDaysChange: (days: number) => void
   /** Фильтр по тарифу — показывается под списком только для платных сегментов. */
   children?: React.ReactNode
 }
 
 const TEST_AUDIENCE = 'test_broadcast'
+const EXPIRING_AUDIENCE = 'expiring'
 
 /**
  * Порядок и разбивка списка. Ключи те же, что отдаёт бэкенд.
@@ -60,6 +69,10 @@ const GROUPS: { titleKey: string; items: { key: string; icon: LucideIcon }[] }[]
     ],
   },
   {
+    titleKey: 'admin.broadcast.audienceGroup.expiring',
+    items: [{ key: EXPIRING_AUDIENCE, icon: Hourglass }],
+  },
+  {
     titleKey: 'admin.broadcast.audienceGroup.inactive',
     items: [
       { key: 'inactive_all', icon: UserX },
@@ -81,6 +94,7 @@ const PARENT: Record<string, string> = {
   inactive_all: 'all',
   active_paid: 'active_all',
   active_trial: 'active_all',
+  [EXPIRING_AUDIENCE]: 'active_all',
   inactive_paid: 'inactive_all',
   inactive_trial: 'inactive_all',
 }
@@ -108,6 +122,106 @@ function toggleAudience(selected: readonly string[], key: string): string[] {
   return ORDER.filter((aud) => aud === key || next.includes(aud))
 }
 
+/** Целое из поля ввода, если оно в допустимых границах. */
+function parseExpiringDays(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null
+  const n = Number(raw)
+  return n >= EXPIRING_DAYS_MIN && n <= EXPIRING_DAYS_MAX ? n : null
+}
+
+const clampExpiringDays = (n: number) => Math.min(EXPIRING_DAYS_MAX, Math.max(EXPIRING_DAYS_MIN, n))
+
+/**
+ * Окно «Истекающих»: степпер и поле для ручного ввода. Наружу уходит только
+ * допустимое число: пока в поле «0» или пусто, сервер продолжает считать по
+ * последнему верному, а подсказка превращается в предупреждение. При потере
+ * фокуса недопустимое значение прижимается к границам.
+ */
+function ExpiringDaysField({ value, onChange }: { value: number; onChange: (days: number) => void }) {
+  const { t } = useTranslation()
+  const [raw, setRaw] = useState(String(value))
+  const parsed = parseExpiringDays(raw)
+  const invalid = parsed === null
+  // Число могли сменить снаружи («Взять за основу» из истории) — поле следует за ним.
+  useEffect(() => {
+    setRaw((cur) => (parseExpiringDays(cur) === value ? cur : String(value)))
+  }, [value])
+
+  const shown = parsed ?? value
+  const step = (delta: number) => {
+    const next = clampExpiringDays(shown + delta)
+    setRaw(String(next))
+    onChange(next)
+  }
+  const commit = () => {
+    const next = /^\d+$/.test(raw) ? clampExpiringDays(Number(raw)) : value
+    setRaw(String(next))
+    onChange(next)
+  }
+  const stepClass =
+    'grid size-9 shrink-0 place-items-center rounded-md border border-border bg-background text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40'
+
+  return (
+    <div className="border-l-2 border-primary bg-primary/10 pb-3 pl-[4.5rem] pr-4 pt-0.5">
+      <label htmlFor="broadcast-expiring-days" className="block text-xs text-muted-foreground">
+        {t('admin.broadcast.expiring.label')}
+      </label>
+      <div className="mt-1.5 flex items-center gap-2">
+        <button
+          type="button"
+          className={stepClass}
+          aria-label={t('admin.broadcast.expiring.decrease')}
+          disabled={shown <= EXPIRING_DAYS_MIN}
+          onClick={() => step(-1)}
+        >
+          <Minus className="size-4" />
+        </button>
+        <input
+          id="broadcast-expiring-days"
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          value={raw}
+          maxLength={3}
+          aria-invalid={invalid}
+          onChange={(e) => {
+            const next = e.target.value.replace(/\D/g, '')
+            setRaw(next)
+            const n = parseExpiringDays(next)
+            if (n !== null) onChange(n)
+          }}
+          onBlur={commit}
+          className={cn(
+            'h-9 w-16 rounded-md border bg-background px-2 text-center text-sm font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
+            invalid ? 'border-amber-500' : 'border-border',
+          )}
+        />
+        <button
+          type="button"
+          className={stepClass}
+          aria-label={t('admin.broadcast.expiring.increase')}
+          disabled={shown >= EXPIRING_DAYS_MAX}
+          onClick={() => step(1)}
+        >
+          <Plus className="size-4" />
+        </button>
+        <span className="text-sm">{t('admin.broadcast.expiring.unit', { count: shown })}</span>
+      </div>
+      <p
+        role={invalid ? 'alert' : undefined}
+        className={cn(
+          'mt-1.5 text-xs',
+          invalid ? 'font-medium text-amber-700 dark:text-amber-400' : 'text-muted-foreground',
+        )}
+      >
+        {invalid
+          ? t('admin.broadcast.expiring.invalid', { min: EXPIRING_DAYS_MIN, max: EXPIRING_DAYS_MAX })
+          : t('admin.broadcast.expiring.hint', { count: shown })}
+      </p>
+    </div>
+  )
+}
+
 export function BroadcastAudienceSelector({
   audiences,
   isLoading,
@@ -115,6 +229,8 @@ export function BroadcastAudienceSelector({
   onChange,
   audienceLabels,
   recipientCount,
+  expiringDays,
+  onExpiringDaysChange,
   children,
 }: BroadcastAudienceSelectorProps) {
   const { t } = useTranslation()
@@ -127,13 +243,16 @@ export function BroadcastAudienceSelector({
 
   const byKey = new Map(audiences.map((a) => [a.audience, a]))
   const label = (key: string) => audienceLabels[key] ?? byKey.get(key)?.label ?? key
+  // В шапке «Истекающие» подписаны окном, иначе по свёрнутому блоку не понять, на кого уйдёт.
+  const summaryLabel = (key: string) =>
+    key === EXPIRING_AUDIENCE ? t('admin.broadcast.expiring.summary', { count: expiringDays }) : label(key)
   const picked = ORDER.filter((key) => selectedAudiences.includes(key))
   const names =
     picked.length === 0
       ? t('admin.broadcast.audienceNone')
       : picked.length <= 2
-        ? picked.map(label).join(' + ')
-        : t('admin.broadcast.audienceAndMore', { first: label(picked[0]), count: picked.length - 1 })
+        ? picked.map(summaryLabel).join(' + ')
+        : t('admin.broadcast.audienceAndMore', { first: summaryLabel(picked[0]), count: picked.length - 1 })
   const summary =
     picked.length && recipientCount !== null ? `${names} · ${recipientCount}` : names
 
@@ -256,6 +375,9 @@ export function BroadcastAudienceSelector({
                                   {data.count}
                                 </span>
                               </button>
+                              {item.key === EXPIRING_AUDIENCE && isSelected && (
+                                <ExpiringDaysField value={expiringDays} onChange={onExpiringDaysChange} />
+                              )}
                             </li>
                           )
                         })}

@@ -112,7 +112,7 @@ func marshalCabinetButtons(buttons []CabinetNotificationButton) []byte {
 // важное в сервисе одно — последнее, для какой бы аудитории его ни отправили.
 // Тестовая рассылка прежних не трогает: проверка текста не должна снимать
 // настоящее важное у всех.
-func (r *CabinetNotificationRepository) CreateForAudience(ctx context.Context, n CabinetNotification, audiences []string, tariffID *int64, adminTelegramID int64) (id int64, recipients int, err error) {
+func (r *CabinetNotificationRepository) CreateForAudience(ctx context.Context, n CabinetNotification, audiences []string, tariffID *int64, expiringDays *int, adminTelegramID int64) (id int64, recipients int, err error) {
 	normalized, err := NormalizeBroadcastAudiences(audiences)
 	if err != nil {
 		return 0, 0, err
@@ -129,7 +129,7 @@ func (r *CabinetNotificationRepository) CreateForAudience(ctx context.Context, n
 		}
 		filter = sq.Eq{"telegram_id": adminTelegramID}
 	} else {
-		if filter, err = BroadcastAudienceFilter(normalized, tariffID, time.Now()); err != nil {
+		if filter, err = BroadcastAudienceFilter(normalized, tariffID, expiringDays, time.Now()); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -175,7 +175,7 @@ func (r *CabinetNotificationRepository) CreateForAudience(ctx context.Context, n
 
 // CountAudience — сколько человек получит уведомление рассылки: те же
 // сегменты, что у CreateForAudience, включая web-only клиентов.
-func (r *CabinetNotificationRepository) CountAudience(ctx context.Context, audiences []string, tariffID *int64, adminTelegramID int64) (int, error) {
+func (r *CabinetNotificationRepository) CountAudience(ctx context.Context, audiences []string, tariffID *int64, expiringDays *int, adminTelegramID int64) (int, error) {
 	normalized, err := NormalizeBroadcastAudiences(audiences)
 	if err != nil {
 		return 0, err
@@ -190,7 +190,7 @@ func (r *CabinetNotificationRepository) CountAudience(ctx context.Context, audie
 		}
 		sel = sel.Where(sq.Eq{"telegram_id": adminTelegramID})
 	} else {
-		filter, ferr := BroadcastAudienceFilter(normalized, tariffID, time.Now())
+		filter, ferr := BroadcastAudienceFilter(normalized, tariffID, expiringDays, time.Now())
 		if ferr != nil {
 			return 0, ferr
 		}

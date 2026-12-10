@@ -39,15 +39,17 @@ const (
 
 // BroadcastRecord — одна рассылка в истории.
 type BroadcastRecord struct {
-	ID          int64
-	Source      string
-	Audiences   []string
-	TariffID    *int64
-	Text        string
-	ParseMode   string
-	MediaKind   string
-	MediaFileID string
-	MediaName   string
+	ID        int64
+	Source    string
+	Audiences []string
+	TariffID  *int64
+	// ExpiringDays — окно сегмента «Истекающие»; nil, если его в рассылке не было.
+	ExpiringDays *int
+	Text         string
+	ParseMode    string
+	MediaKind    string
+	MediaFileID  string
+	MediaName    string
 	// Buttons — кнопки под сообщением в том виде, в каком их отдаёт API
 	// кабинета. JSON, а не структура: тип кнопок живёт в пакете broadcast,
 	// который сам зависит от database.
@@ -82,7 +84,7 @@ func NewBroadcastRepository(pool *pgxpool.Pool) *BroadcastRepository {
 	return &BroadcastRepository{pool: pool}
 }
 
-const broadcastColumns = `id, source, audiences, tariff_id, text, parse_mode, media_kind, media_file_id,
+const broadcastColumns = `id, source, audiences, tariff_id, expiring_days, text, parse_mode, media_kind, media_file_id,
 	media_name, buttons, channels, status, total, sent, blocked, failed, error, started_at, finished_at`
 
 // Create заводит запись со статусом running и возвращает её id.
@@ -101,11 +103,11 @@ func (r *BroadcastRepository) Create(ctx context.Context, rec BroadcastRecord) (
 	}
 	var id int64
 	err := r.pool.QueryRow(ctx, `
-		INSERT INTO broadcast (source, audiences, tariff_id, text, parse_mode, media_kind, media_file_id,
+		INSERT INTO broadcast (source, audiences, tariff_id, expiring_days, text, parse_mode, media_kind, media_file_id,
 			media_name, buttons, channels, status, total)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		RETURNING id`,
-		rec.Source, audiences, rec.TariffID, rec.Text, rec.ParseMode, rec.MediaKind, rec.MediaFileID,
+		rec.Source, audiences, rec.TariffID, rec.ExpiringDays, rec.Text, rec.ParseMode, rec.MediaKind, rec.MediaFileID,
 		rec.MediaName, []byte(buttons), channels, BroadcastStatusRunning, rec.Total,
 	).Scan(&id)
 	if err != nil {
@@ -196,7 +198,7 @@ func (r *BroadcastRepository) Get(ctx context.Context, id int64) (*BroadcastReco
 func scanBroadcast(row pgx.Row) (BroadcastRecord, error) {
 	var rec BroadcastRecord
 	var buttons []byte
-	err := row.Scan(&rec.ID, &rec.Source, &rec.Audiences, &rec.TariffID, &rec.Text, &rec.ParseMode,
+	err := row.Scan(&rec.ID, &rec.Source, &rec.Audiences, &rec.TariffID, &rec.ExpiringDays, &rec.Text, &rec.ParseMode,
 		&rec.MediaKind, &rec.MediaFileID, &rec.MediaName, &buttons, &rec.Channels, &rec.Status, &rec.Total, &rec.Sent,
 		&rec.Blocked, &rec.Failed, &rec.Error, &rec.StartedAt, &rec.FinishedAt)
 	if err != nil {

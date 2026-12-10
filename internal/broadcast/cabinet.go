@@ -15,8 +15,10 @@ type CabinetRequest struct {
 	BroadcastID int64
 	Audiences   []string
 	TariffID    *int64
-	Message     Message
-	Important   bool
+	// ExpiringDays — окно сегмента «Истекающие»; nil, если его нет в выборе.
+	ExpiringDays *int
+	Message      Message
+	Important    bool
 	// AdminTelegramID — получатель тестовой рассылки.
 	AdminTelegramID int64
 }

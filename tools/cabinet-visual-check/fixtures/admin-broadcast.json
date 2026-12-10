@@ -27,6 +27,11 @@
         "count": 39
       },
       {
+        "audience": "expiring",
+        "label": "expiring",
+        "count": 23
+      },
+      {
         "audience": "inactive_all",
         "label": "inactive_all",
         "count": 1278
@@ -266,5 +271,14 @@
     "error": "",
     "started_at": "2026-10-27T11:32:00Z",
     "finished_at": null
+  },
+  "/admin/reviews": {
+    "items": [],
+    "total": 0,
+    "counts": {
+      "pending": 0,
+      "approved": 0,
+      "rejected": 0
+    }
   }
 }

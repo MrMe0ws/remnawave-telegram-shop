@@ -15,6 +15,7 @@ var broadcastAudienceOrder = []string{
 	BroadcastAudienceActiveAll,
 	BroadcastAudienceActivePaid,
 	BroadcastAudienceActiveTrial,
+	BroadcastAudienceExpiring,
 	BroadcastAudienceInactiveAll,
 	BroadcastAudienceInactivePaid,
 	BroadcastAudienceInactiveTrial,
@@ -28,6 +29,7 @@ var broadcastAudienceParent = map[string]string{
 	BroadcastAudienceInactiveAll:   BroadcastAudienceAll,
 	BroadcastAudienceActivePaid:    BroadcastAudienceActiveAll,
 	BroadcastAudienceActiveTrial:   BroadcastAudienceActiveAll,
+	BroadcastAudienceExpiring:      BroadcastAudienceActiveAll,
 	BroadcastAudienceInactivePaid:  BroadcastAudienceInactiveAll,
 	BroadcastAudienceInactiveTrial: BroadcastAudienceInactiveAll,
 }
@@ -36,6 +38,42 @@ var broadcastAudienceParent = map[string]string{
 // Тест уходит только админу, и в паре с «Все активные» он означал бы, что
 // «проверочное» сообщение на самом деле получат все активные.
 var ErrBroadcastTestCombined = errors.New("test broadcast cannot be combined with other audiences")
+
+// Окно сегмента «Истекающие», в днях. Верхний предел — год: дальше «скоро
+// закончится» уже не имеет смысла, а опечатка вроде 3650 захватила бы всех.
+const (
+	BroadcastExpiringDaysDefault = 7
+	BroadcastExpiringDaysMin     = 1
+	BroadcastExpiringDaysMax     = 365
+)
+
+// ErrBroadcastExpiringDays — окно «Истекающих» вне допустимого диапазона.
+var ErrBroadcastExpiringDays = fmt.Errorf("expiring_days must be between %d and %d", BroadcastExpiringDaysMin, BroadcastExpiringDaysMax)
+
+// ResolveBroadcastExpiringDays — окно «Истекающих» для запроса. Если среди
+// нормализованных сегментов «Истекающих» нет (или их поглотил родитель), поле
+// не нужно: вернётся nil, что бы ни прислали. Иначе nil → 7, а число вне
+// 1..365 — ErrBroadcastExpiringDays.
+func ResolveBroadcastExpiringDays(normalized []string, raw *int) (*int, error) {
+	has := false
+	for _, aud := range normalized {
+		if aud == BroadcastAudienceExpiring {
+			has = true
+			break
+		}
+	}
+	if !has {
+		return nil, nil
+	}
+	days := BroadcastExpiringDaysDefault
+	if raw != nil {
+		days = *raw
+	}
+	if days < BroadcastExpiringDaysMin || days > BroadcastExpiringDaysMax {
+		return nil, ErrBroadcastExpiringDays
+	}
+	return &days, nil
+}
 
 // NormalizeBroadcastAudiences приводит выбор сегментов рассылки к виду, по
 // которому строится запрос: без пробелов и повторов, без сегментов, уже

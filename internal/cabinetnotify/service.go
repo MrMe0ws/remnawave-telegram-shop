@@ -95,7 +95,7 @@ func (s *Service) PublishBroadcast(ctx context.Context, req broadcast.CabinetReq
 		Body:        body,
 		Buttons:     toButtons(broadcast.CabinetButtons(req.Message.Buttons)),
 	}
-	id, recipients, err := s.repo.CreateForAudience(ctx, n, req.Audiences, req.TariffID, req.AdminTelegramID)
+	id, recipients, err := s.repo.CreateForAudience(ctx, n, req.Audiences, req.TariffID, req.ExpiringDays, req.AdminTelegramID)
 	if err != nil {
 		return 0, err
 	}

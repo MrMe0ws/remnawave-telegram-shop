@@ -80,14 +80,15 @@ func (o SendOptions) Channels() []string {
 }
 
 // HistoryRecord — запись истории для сообщения, которое собираются разослать.
-func HistoryRecord(source string, audiences []string, tariffID *int64, msg Message, mediaName string) database.BroadcastRecord {
+func HistoryRecord(source string, audiences []string, tariffID *int64, expiringDays *int, msg Message, mediaName string) database.BroadcastRecord {
 	rec := database.BroadcastRecord{
-		Source:    source,
-		Audiences: audiences,
-		TariffID:  tariffID,
-		Text:      msg.Text,
-		ParseMode: string(msg.ParseMode),
-		MediaName: mediaName,
+		Source:       source,
+		Audiences:    audiences,
+		TariffID:     tariffID,
+		ExpiringDays: expiringDays,
+		Text:         msg.Text,
+		ParseMode:    string(msg.ParseMode),
+		MediaName:    mediaName,
 	}
 	if msg.Media != nil {
 		rec.MediaKind = string(msg.Media.Kind)
@@ -139,6 +140,7 @@ func (s *Sender) Send(
 	adminID int64,
 	audiences []string,
 	tariffID *int64,
+	expiringDays *int,
 	msg Message,
 	opts SendOptions,
 ) SendResult {
@@ -154,7 +156,7 @@ func (s *Sender) Send(
 
 	history := historyLog{repo: s.history, id: opts.BroadcastID}
 	if history.repo != nil && history.id == 0 {
-		rec := HistoryRecord(opts.Source, audiences, tariffID, msg, opts.MediaName)
+		rec := HistoryRecord(opts.Source, audiences, tariffID, expiringDays, msg, opts.MediaName)
 		rec.Channels = opts.Channels()
 		id, err := history.repo.Create(ctx, rec)
 		if err != nil {
@@ -175,6 +177,7 @@ func (s *Sender) Send(
 			BroadcastID:     history.id,
 			Audiences:       audiences,
 			TariffID:        tariffID,
+			ExpiringDays:    expiringDays,
 			Message:         msg,
 			Important:       opts.Important,
 			AdminTelegramID: adminID,
@@ -209,7 +212,7 @@ func (s *Sender) Send(
 		return result
 	}
 
-	recipients, err := s.customers.GetBroadcastRecipientsForAudiences(ctx, audiences, tariffID)
+	recipients, err := s.customers.GetBroadcastRecipientsForAudiences(ctx, audiences, tariffID, expiringDays)
 	if err != nil {
 		slog.Error("broadcast: get recipients", "error", err, "audiences", audiences)
 		history.finish(ctx, database.BroadcastStatusFailed, database.BroadcastCounters{}, err.Error())

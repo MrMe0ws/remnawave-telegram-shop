@@ -119,6 +119,7 @@ const (
 	BroadcastAudienceActivePaid    = "active_paid"
 	BroadcastAudienceActiveTrial   = "active_trial"
 	BroadcastAudienceActiveAll     = "active_all"
+	BroadcastAudienceExpiring      = "expiring"
 	BroadcastAudienceInactivePaid  = "inactive_paid"
 	BroadcastAudienceInactiveTrial = "inactive_trial"
 	BroadcastAudienceInactiveAll   = "inactive_all"
@@ -1018,9 +1019,10 @@ func (cr *CustomerRepository) GetInactiveTelegramIds(ctx context.Context) ([]int
 
 // GetBroadcastRecipients returns telegram_id and language for mass broadcast (button labels per user).
 // tariffID ограничивает сегменты active_paid / inactive_paid по customer.current_tariff_id (режим tariffs).
+// expiringDays — окно сегмента expiring (см. BroadcastAudienceFilter).
 // Web-only клиенты кабинета исключаются (нет доставки в Telegram).
-func (cr *CustomerRepository) GetBroadcastRecipients(ctx context.Context, audience string, tariffID *int64) ([]BroadcastRecipient, error) {
-	return cr.GetBroadcastRecipientsForAudiences(ctx, []string{audience}, tariffID)
+func (cr *CustomerRepository) GetBroadcastRecipients(ctx context.Context, audience string, tariffID *int64, expiringDays *int) ([]BroadcastRecipient, error) {
+	return cr.GetBroadcastRecipientsForAudiences(ctx, []string{audience}, tariffID, expiringDays)
 }
 
 // GetBroadcastRecipientsForAudiences — получатели сразу нескольких сегментов.
@@ -1029,7 +1031,7 @@ func (cr *CustomerRepository) GetBroadcastRecipients(ctx context.Context, audien
 // списков: строка customer в выборке одна на человека, поэтому тот, кто попал
 // в два выбранных сегмента, получит сообщение один раз. tariffID действует на
 // платные сегменты так же, как в одиночном выборе.
-func (cr *CustomerRepository) GetBroadcastRecipientsForAudiences(ctx context.Context, audiences []string, tariffID *int64) ([]BroadcastRecipient, error) {
+func (cr *CustomerRepository) GetBroadcastRecipientsForAudiences(ctx context.Context, audiences []string, tariffID *int64, expiringDays *int) ([]BroadcastRecipient, error) {
 	normalized, err := NormalizeBroadcastAudiences(audiences)
 	if err != nil {
 		return nil, err
@@ -1042,7 +1044,7 @@ func (cr *CustomerRepository) GetBroadcastRecipientsForAudiences(ctx context.Con
 		return cr.testBroadcastRecipients(ctx)
 	}
 
-	filter, err := BroadcastAudienceFilter(normalized, tariffID, time.Now())
+	filter, err := BroadcastAudienceFilter(normalized, tariffID, expiringDays, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -1096,7 +1098,11 @@ func (cr *CustomerRepository) GetBroadcastRecipientsForAudiences(ctx context.Con
 // обязаны выбирать один и тот же круг людей, иначе «только для Премиум»
 // в кабинете дошло бы и до «Стандарта». Тестовая рассылка сюда не попадает:
 // её получатель — админ, а не сегмент.
-func BroadcastAudienceFilter(normalized []string, tariffID *int64, now time.Time) (sq.Sqlizer, error) {
+//
+// expiringDays нужен только сегменту expiring: «активные, у кого подписка
+// кончается не позднее чем через столько дней». Без него сегмент не строится:
+// молча подставить дефолт значило бы разослать не тому кругу людей.
+func BroadcastAudienceFilter(normalized []string, tariffID *int64, expiringDays *int, now time.Time) (sq.Sqlizer, error) {
 	if len(normalized) == 0 {
 		return nil, errors.New("no broadcast audience selected")
 	}
@@ -1113,6 +1119,14 @@ func BroadcastAudienceFilter(normalized []string, tariffID *int64, now time.Time
 			switch audience {
 			case BroadcastAudienceActiveAll:
 				segments = append(segments, activeVPN)
+			case BroadcastAudienceExpiring:
+				if expiringDays == nil || *expiringDays < BroadcastExpiringDaysMin || *expiringDays > BroadcastExpiringDaysMax {
+					return nil, ErrBroadcastExpiringDays
+				}
+				// Как active_all, тариф не учитывает: он режет только платные сегменты.
+				// Уже закончившиеся сюда не входят — они в «Неактивных».
+				until := now.Add(time.Duration(*expiringDays) * 24 * time.Hour)
+				segments = append(segments, sq.And{activeVPN, sq.LtOrEq{"expire_at": until}})
 			case BroadcastAudienceInactiveAll:
 				segments = append(segments, inactiveVPN)
 			case BroadcastAudienceActivePaid:

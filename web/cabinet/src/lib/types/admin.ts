@@ -734,6 +734,8 @@ export interface AdminBroadcastHistoryItemDTO {
   source: string
   audiences: string[]
   tariff_id: number | null
+  /** Окно «Истекающих» в днях; null — такого сегмента в рассылке не было. */
+  expiring_days: number | null
   text: string
   /** HTML — разметка редактора кабинета; пусто — простой текст из Telegram-админки. */
   parse_mode: string

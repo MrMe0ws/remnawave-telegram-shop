@@ -96,7 +96,7 @@ func TestCabinetNotifications_ImportantBroadcastIsGlobal(t *testing.T) {
 			t.Fatalf("broadcast: %v", err)
 		}
 		nid, _, err := repo.CreateForAudience(ctx, CabinetNotification{Kind: CabinetNotificationBroadcast, BroadcastID: &bid, Important: true, Body: text},
-			[]string{audience}, nil, admin.TelegramID)
+			[]string{audience}, nil, nil, admin.TelegramID)
 		if err != nil || nid == 0 {
 			t.Fatalf("publish %q: id=%d err=%v", text, nid, err)
 		}

@@ -92,9 +92,26 @@ var broadcastAudienceValues = []string{
 	database.BroadcastAudienceActiveAll,
 	database.BroadcastAudienceActivePaid,
 	database.BroadcastAudienceActiveTrial,
+	database.BroadcastAudienceExpiring,
 	database.BroadcastAudienceInactiveAll,
 	database.BroadcastAudienceInactivePaid,
 	database.BroadcastAudienceInactiveTrial,
+}
+
+// parseExpiringDaysQuery — query-параметр expiring_days: пусто — 7, вне 1..365
+// или не число — 400 (ответ уже записан, ok = false).
+func parseExpiringDaysQuery(w http.ResponseWriter, r *http.Request) (days int, ok bool) {
+	days = database.BroadcastExpiringDaysDefault
+	raw := strings.TrimSpace(r.URL.Query().Get("expiring_days"))
+	if raw == "" {
+		return days, true
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil || v < database.BroadcastExpiringDaysMin || v > database.BroadcastExpiringDaysMax {
+		http.Error(w, database.ErrBroadcastExpiringDays.Error(), http.StatusBadRequest)
+		return 0, false
+	}
+	return v, true
 }
 
 // Audiences returns available broadcast segments with recipient counts.
@@ -104,10 +121,15 @@ func (h *AdminBroadcastHandler) Audiences(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	expiringDays, ok := parseExpiringDaysQuery(w, r)
+	if !ok {
+		return
+	}
+
 	ctx := r.Context()
 	var result []broadcastAudienceResp
 	for _, aud := range broadcastAudienceValues {
-		recipients, err := h.customers.GetBroadcastRecipients(ctx, aud, nil)
+		recipients, err := h.customers.GetBroadcastRecipients(ctx, aud, nil, &expiringDays)
 		if err != nil {
 			slog.Warn("admin broadcast: audience count", "audience", aud, "error", err)
 			continue
@@ -144,12 +166,15 @@ type broadcastSendReq struct {
 	// Audiences — выбранные сегменты; человек из нескольких получит сообщение
 	// один раз. Audience — прежнее поле для одного сегмента: его шлёт кабинет
 	// старой сборки, пока у админа не обновилась вкладка.
-	Audiences []string             `json:"audiences,omitempty"`
-	Audience  string               `json:"audience,omitempty"`
-	TariffID  *int64               `json:"tariff_id,omitempty"`
-	Text      string               `json:"text"`
-	Buttons   *broadcastButtonsReq `json:"buttons,omitempty"`
-	Media     *broadcastMediaReq   `json:"media,omitempty"`
+	Audiences []string `json:"audiences,omitempty"`
+	Audience  string   `json:"audience,omitempty"`
+	TariffID  *int64   `json:"tariff_id,omitempty"`
+	// ExpiringDays — окно сегмента «Истекающие», в днях (1..365). Не прислан — 7;
+	// без этого сегмента в выборе поле игнорируется.
+	ExpiringDays *int                 `json:"expiring_days,omitempty"`
+	Text         string               `json:"text"`
+	Buttons      *broadcastButtonsReq `json:"buttons,omitempty"`
+	Media        *broadcastMediaReq   `json:"media,omitempty"`
 	// Channels — telegram и/или cabinet. Не прислан — только Telegram: так
 	// шлёт кабинет старой сборки, у которого выбора каналов ещё нет.
 	Channels []string `json:"channels,omitempty"`
@@ -207,9 +232,10 @@ func (req *broadcastSendReq) invalidLinkKeys() []string {
 	return bad
 }
 
-// resolveAudiences — сегменты запроса в нормальном виде. При ошибке сам
+// resolveAudiences — сегменты запроса в нормальном виде и окно «Истекающих»
+// (nil, если такого сегмента в выборе нет). При ошибке сам
 // отвечает клиенту 400 и возвращает ok = false.
-func (req *broadcastSendReq) resolveAudiences(w http.ResponseWriter) (audiences []string, ok bool) {
+func (req *broadcastSendReq) resolveAudiences(w http.ResponseWriter) (audiences []string, expiringDays *int, ok bool) {
 	list := req.Audiences
 	if len(list) == 0 && req.Audience != "" {
 		list = []string{req.Audience}
@@ -218,15 +244,20 @@ func (req *broadcastSendReq) resolveAudiences(w http.ResponseWriter) (audiences 
 	switch {
 	case errors.Is(err, database.ErrBroadcastTestCombined):
 		http.Error(w, err.Error(), http.StatusBadRequest)
-		return nil, false
+		return nil, nil, false
 	case err != nil:
 		http.Error(w, "invalid audience", http.StatusBadRequest)
-		return nil, false
+		return nil, nil, false
 	case len(audiences) == 0:
 		http.Error(w, "audience required", http.StatusBadRequest)
-		return nil, false
+		return nil, nil, false
 	}
-	return audiences, true
+	expiringDays, err = database.ResolveBroadcastExpiringDays(audiences, req.ExpiringDays)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return nil, nil, false
+	}
+	return audiences, expiringDays, true
 }
 
 func (req *broadcastSendReq) hasContent() bool {
@@ -277,12 +308,12 @@ func (h *AdminBroadcastHandler) Preview(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	req.normalize()
-	audiences, ok := req.resolveAudiences(w)
+	audiences, expiringDays, ok := req.resolveAudiences(w)
 	if !ok {
 		return
 	}
 
-	recipients, err := h.customers.GetBroadcastRecipientsForAudiences(r.Context(), audiences, req.TariffID)
+	recipients, err := h.customers.GetBroadcastRecipientsForAudiences(r.Context(), audiences, req.TariffID, expiringDays)
 	if err != nil {
 		slog.Error("admin broadcast: preview", "error", err)
 		http.Error(w, "failed to count recipients", http.StatusInternalServerError)
@@ -294,7 +325,7 @@ func (h *AdminBroadcastHandler) Preview(w http.ResponseWriter, r *http.Request) 
 	}
 	// В кабинет рассылка доходит и до web-only клиентов, поэтому число своё.
 	if h.notifications != nil {
-		n, err := h.notifications.CountAudience(r.Context(), audiences, req.TariffID, config.GetAdminTelegramId())
+		n, err := h.notifications.CountAudience(r.Context(), audiences, req.TariffID, expiringDays, config.GetAdminTelegramId())
 		if err != nil {
 			slog.Warn("admin broadcast: cabinet preview", "error", err)
 		} else {
@@ -491,7 +522,7 @@ func (h *AdminBroadcastHandler) Send(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "cabinet notifications unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	audiences, ok := req.resolveAudiences(w)
+	audiences, expiringDays, ok := req.resolveAudiences(w)
 	if !ok {
 		return
 	}
@@ -512,7 +543,7 @@ func (h *AdminBroadcastHandler) Send(w http.ResponseWriter, r *http.Request) {
 
 	var recipients []database.BroadcastRecipient
 	if toTelegram {
-		list, err := h.customers.GetBroadcastRecipientsForAudiences(r.Context(), audiences, req.TariffID)
+		list, err := h.customers.GetBroadcastRecipientsForAudiences(r.Context(), audiences, req.TariffID, expiringDays)
 		if err != nil {
 			slog.Error("admin broadcast: send", "error", err)
 			http.Error(w, "failed to get recipients", http.StatusInternalServerError)
@@ -522,7 +553,7 @@ func (h *AdminBroadcastHandler) Send(w http.ResponseWriter, r *http.Request) {
 	}
 	cabinetCount := 0
 	if toCabinet {
-		n, err := h.notifications.CountAudience(r.Context(), audiences, req.TariffID, config.GetAdminTelegramId())
+		n, err := h.notifications.CountAudience(r.Context(), audiences, req.TariffID, expiringDays, config.GetAdminTelegramId())
 		if err != nil {
 			slog.Error("admin broadcast: cabinet count", "error", err)
 			http.Error(w, "failed to get recipients", http.StatusInternalServerError)
@@ -577,7 +608,7 @@ func (h *AdminBroadcastHandler) Send(w http.ResponseWriter, r *http.Request) {
 	 * всё равно уходит, просто без карточки итога в кабинете.
 	 */
 	if h.history != nil {
-		rec := broadcast.HistoryRecord(opts.Source, audiences, req.TariffID, msg, opts.MediaName)
+		rec := broadcast.HistoryRecord(opts.Source, audiences, req.TariffID, expiringDays, msg, opts.MediaName)
 		rec.Channels = opts.Channels()
 		rec.Total = recipientCount
 		id, err := h.history.Create(r.Context(), rec)
@@ -596,7 +627,7 @@ func (h *AdminBroadcastHandler) Send(w http.ResponseWriter, r *http.Request) {
 				Text:   "⏳ Рассылка из web-админки запущена. Ожидайте итоговое сообщение…",
 			})
 		}
-		h.sender.Send(ctx, h.bot, adminID, audiences, req.TariffID, msg, opts)
+		h.sender.Send(ctx, h.bot, adminID, audiences, req.TariffID, expiringDays, msg, opts)
 	})
 
 	slog.Info("admin broadcast: send started",
@@ -621,7 +652,9 @@ type broadcastHistoryResp struct {
 	Source    string   `json:"source"`
 	Audiences []string `json:"audiences"`
 	TariffID  *int64   `json:"tariff_id"`
-	Text      string   `json:"text"`
+	// expiring_days — окно «Истекающих» (null, если такого сегмента не было).
+	ExpiringDays *int   `json:"expiring_days"`
+	Text         string `json:"text"`
 	// parse_mode пустой — текст без разметки (рассылка из Telegram-админки).
 	ParseMode   string          `json:"parse_mode"`
 	MediaKind   string          `json:"media_kind"`
@@ -686,25 +719,26 @@ func toBroadcastHistoryResp(rec database.BroadcastRecord) broadcastHistoryResp {
 		channels = []string{database.BroadcastChannelTelegram}
 	}
 	return broadcastHistoryResp{
-		ID:          rec.ID,
-		Source:      rec.Source,
-		Audiences:   audiences,
-		TariffID:    rec.TariffID,
-		Text:        rec.Text,
-		ParseMode:   rec.ParseMode,
-		MediaKind:   rec.MediaKind,
-		MediaFileID: rec.MediaFileID,
-		MediaName:   rec.MediaName,
-		Buttons:     buttons,
-		Status:      rec.Status,
-		Total:       rec.Total,
-		Sent:        rec.Sent,
-		Blocked:     rec.Blocked,
-		Failed:      rec.Failed,
-		Error:       rec.Error,
-		StartedAt:   rec.StartedAt,
-		FinishedAt:  rec.FinishedAt,
-		Channels:    channels,
+		ID:           rec.ID,
+		Source:       rec.Source,
+		Audiences:    audiences,
+		TariffID:     rec.TariffID,
+		ExpiringDays: rec.ExpiringDays,
+		Text:         rec.Text,
+		ParseMode:    rec.ParseMode,
+		MediaKind:    rec.MediaKind,
+		MediaFileID:  rec.MediaFileID,
+		MediaName:    rec.MediaName,
+		Buttons:      buttons,
+		Status:       rec.Status,
+		Total:        rec.Total,
+		Sent:         rec.Sent,
+		Blocked:      rec.Blocked,
+		Failed:       rec.Failed,
+		Error:        rec.Error,
+		StartedAt:    rec.StartedAt,
+		FinishedAt:   rec.FinishedAt,
+		Channels:     channels,
 	}
 }
 
@@ -858,7 +892,12 @@ func (h *AdminBroadcastHandler) CountByAudience(w http.ResponseWriter, r *http.R
 		}
 	}
 
-	recipients, err := h.customers.GetBroadcastRecipients(r.Context(), audience, tariffID)
+	expiringDays, ok := parseExpiringDaysQuery(w, r)
+	if !ok {
+		return
+	}
+
+	recipients, err := h.customers.GetBroadcastRecipients(r.Context(), audience, tariffID, &expiringDays)
 	if err != nil {
 		slog.Error("admin broadcast: count", "error", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
