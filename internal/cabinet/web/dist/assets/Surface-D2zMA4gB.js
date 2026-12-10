@@ -1,0 +1,1 @@
+import"./query-D6ZsvjX7.js";import{r as d}from"./index-UW_1O8gh.js";const e={well:"bg-muted",card:"bg-card",raised:"bg-secondary shadow-sm dark:shadow-none"},a={well:"border border-border/50",card:"border border-border/60",raised:"border border-border"};function n(r,o){return d(e[r],a[r],o)}function c(r,o){return d(e[r],o)}export{c as a,n as s};
