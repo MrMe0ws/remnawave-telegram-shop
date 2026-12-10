@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
+import { surface } from './Surface'
 
 import { EXPIRING_DAYS_MAX, EXPIRING_DAYS_MIN } from '../utils/broadcastDraft'
 
@@ -158,8 +159,12 @@ function ExpiringDaysField({ value, onChange }: { value: number; onChange: (days
     setRaw(String(next))
     onChange(next)
   }
-  const stepClass =
-    'grid size-9 shrink-0 place-items-center rounded-md border border-border bg-background text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40'
+  // Тот же степпер, что у лимита устройств в карточке клиента (AdminDeviceLimitEditor):
+  // кнопки — уровень raised, число — обычное поле админки.
+  const stepClass = surface(
+    'raised',
+    'inline-flex size-8 shrink-0 items-center justify-center rounded-lg hover:bg-accent disabled:opacity-40',
+  )
 
   return (
     <div className="border-l-2 border-primary bg-primary/10 pb-3 pl-[4.5rem] pr-4 pt-0.5">
@@ -192,8 +197,9 @@ function ExpiringDaysField({ value, onChange }: { value: number; onChange: (days
           }}
           onBlur={commit}
           className={cn(
-            'h-9 w-16 rounded-md border bg-background px-2 text-center text-sm font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
-            invalid ? 'border-amber-500' : 'border-border',
+            'admin-input h-8 w-12 px-1 text-center text-sm font-semibold tabular-nums',
+            // «!» — тёмная тема красит рамку полей админки своим правилом поверх классов.
+            invalid && '!border-amber-500',
           )}
         />
         <button
