@@ -119,6 +119,20 @@ WHERE referrer_telegram_id = $1 AND ` + referrerDirected
 	return total, lastMonth, nil
 }
 
+// DaysFromReferee — сколько дней пригласивший получил за одного приглашённого.
+// Нужен карточке клиента в админке: «бонус начислен, +N дн.».
+func (r *ReferralBonusLedgerRepository) DaysFromReferee(ctx context.Context, referrerID, refereeID int64) (int, error) {
+	q := `
+SELECT COALESCE(SUM(days), 0)::int
+FROM referral_bonus_ledger
+WHERE referrer_telegram_id = $1 AND referee_telegram_id = $2 AND ` + referrerDirected
+	var days int
+	if err := r.pool.QueryRow(ctx, q, referrerID, refereeID).Scan(&days); err != nil {
+		return 0, fmt.Errorf("failed to sum referral days from referee: %w", err)
+	}
+	return days, nil
+}
+
 // SumReferrerDaysRange — сумма дней, выданных пригласившим, за интервал.
 // Нулевой from означает «с самого начала».
 func (r *ReferralBonusLedgerRepository) SumReferrerDaysRange(ctx context.Context, from, to time.Time) (int64, error) {

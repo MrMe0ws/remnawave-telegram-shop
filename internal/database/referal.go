@@ -277,6 +277,11 @@ func (r *ReferralRepository) EarnedDaysByReferee(ctx context.Context, referrerID
 	return r.ledger.SumDaysByReferee(ctx, referrerID)
 }
 
+// DaysFromReferee — сколько дней пригласивший получил за одного приглашённого.
+func (r *ReferralRepository) DaysFromReferee(ctx context.Context, referrerID, refereeID int64) (int, error) {
+	return r.ledger.DaysFromReferee(ctx, referrerID, refereeID)
+}
+
 func (r *ReferralRepository) FindByReferee(ctx context.Context, refereeID int64) (*Referral, error) {
 	query := sq.Select("id", "referrer_id", "referee_id", "used_at", "bonus_granted").
 		From("referral").

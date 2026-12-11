@@ -101,6 +101,20 @@ type adminCustomerDTO struct {
 	// Только в карточке одного пользователя; nil — кабинета нет (клиент
 	// только в боте) или данные не загрузились.
 	Cabinet *adminCabinetDTO `json:"cabinet,omitempty"`
+	// ReferredBy — кто пригласил клиента по реферальной ссылке. Только в
+	// карточке одного пользователя; nil — пришёл сам (или данные не загрузились).
+	ReferredBy *adminReferrerDTO `json:"referred_by,omitempty"`
+}
+
+// adminReferrerDTO — пригласивший и судьба его бонуса за этого клиента.
+type adminReferrerDTO struct {
+	// CustomerID — карточка пригласившего; nil — его уже нет в базе.
+	CustomerID       *int64  `json:"customer_id"`
+	TelegramUsername *string `json:"telegram_username"`
+	// BonusGranted — пригласивший уже получил дни за этого клиента.
+	BonusGranted bool `json:"bonus_granted"`
+	// BonusDays — сколько дней всего: в progressive режиме растёт с каждой оплатой.
+	BonusDays int `json:"bonus_days"`
 }
 
 type adminCabinetDTO struct {
@@ -132,6 +146,44 @@ func (h *AdminUsersHandler) cabinetIdentity(ctx context.Context, customerID int6
 		dto.Email = &e
 	}
 	return dto, ci
+}
+
+// referredBy — кто пригласил клиента. Ошибки не фатальны: без этой строки
+// карточка остаётся полезной, поэтому в лог и nil.
+func (h *AdminUsersHandler) referredBy(ctx context.Context, cust *database.Customer) *adminReferrerDTO {
+	if h.referrals == nil || cust == nil {
+		return nil
+	}
+	ref, err := h.referrals.FindByReferee(ctx, cust.TelegramID)
+	if err != nil {
+		slog.Warn("admin users: referrer lookup", "customer_id", cust.ID, "error", err)
+		return nil
+	}
+	// Самоприглашение бонуса не даёт (applyReferralBonus) — и показывать его незачем.
+	if ref == nil || ref.ReferrerID == cust.TelegramID {
+		return nil
+	}
+
+	dto := &adminReferrerDTO{BonusGranted: ref.BonusGranted}
+	if h.customers != nil {
+		referrer, err := h.customers.FindByTelegramId(ctx, ref.ReferrerID)
+		if err != nil {
+			slog.Warn("admin users: referrer customer", "customer_id", cust.ID, "error", err)
+		} else if referrer != nil {
+			id := referrer.ID
+			dto.CustomerID = &id
+			if referrer.TelegramUsername != nil && *referrer.TelegramUsername != "" {
+				u := *referrer.TelegramUsername
+				dto.TelegramUsername = &u
+			}
+		}
+	}
+	days, err := h.referrals.DaysFromReferee(ctx, ref.ReferrerID, cust.TelegramID)
+	if err != nil {
+		slog.Warn("admin users: referrer bonus days", "customer_id", cust.ID, "error", err)
+	}
+	dto.BonusDays = days
+	return dto
 }
 
 // avatarURL — ссылка на аватарку пользователя бота.
@@ -521,6 +573,7 @@ func (h *AdminUsersHandler) Get(w http.ResponseWriter, r *http.Request) {
 	dto := h.customerDTOWithStatus(r.Context(), cust)
 	dto.AvatarURL = h.avatarURL(cust)
 	dto.Cabinet, _ = h.cabinetIdentity(r.Context(), cust.ID)
+	dto.ReferredBy = h.referredBy(r.Context(), cust)
 	writeJSON(w, http.StatusOK, dto)
 }
 

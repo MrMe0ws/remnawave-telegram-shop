@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, CircleAlert, CircleCheck, Copy, Share2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Check, CircleAlert, CircleCheck, Clock, Copy, Share2 } from 'lucide-react'
 
 import { Card } from '@/components/ui/card'
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard'
@@ -10,6 +11,7 @@ import type { AdminCustomerDTO } from '@/lib/types/admin'
 import { accountStatusBadgeClasses } from '../../utils/accountStatus'
 import type { UnifiedAccountStatus } from '../../utils/accountStatus'
 import { formatAdminDateTime } from '../../utils/datetime'
+import { InfoTip } from '../InfoTip'
 import { AdminUserAvatar } from './AdminUserAvatar'
 
 interface Props {
@@ -109,8 +111,63 @@ export function AdminUserIdentityCard({
             </dd>
           </div>
         )}
+        {user.referred_by && <ReferrerRow referrer={user.referred_by} />}
       </dl>
     </Card>
+  )
+}
+
+/**
+ * Кто пригласил клиента. Строки нет, если клиент пришёл сам.
+ *
+ * Судьба бонуса — одним значком, чтобы строка не росла в две: подробности по
+ * наведению, а на телефоне по касанию значка (касание ника ведёт в карточку).
+ */
+function ReferrerRow({ referrer }: { referrer: NonNullable<AdminCustomerDTO['referred_by']> }) {
+  const { t } = useTranslation()
+  const name = referrer.telegram_username
+    ? `@${referrer.telegram_username}`
+    : referrer.customer_id != null
+      ? `#${referrer.customer_id}`
+      : t('admin.users.overview.referrerDeleted')
+
+  const bonusText = !referrer.bonus_granted
+    ? t('admin.users.overview.referrerBonusPending')
+    : referrer.bonus_days > 0
+      ? t('admin.users.overview.referrerBonusGranted', { days: referrer.bonus_days })
+      : t('admin.users.overview.referrerBonusGrantedNoDays')
+
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-muted-foreground">{t('admin.users.overview.invitedBy')}</dt>
+      <dd className="flex min-w-0 items-center gap-1.5">
+        {referrer.customer_id != null ? (
+          <Link
+            to={`/admin/users/${referrer.customer_id}`}
+            className="min-w-0 truncate text-primary hover:underline"
+          >
+            {name}
+          </Link>
+        ) : (
+          <span className="min-w-0 truncate text-muted-foreground">{name}</span>
+        )}
+        <InfoTip
+          text={bonusText}
+          label={t('admin.users.overview.referrerBonusLabel')}
+          side="top"
+          // Колонка на ПК 270px, а карточка режет всё, что за её краем.
+          tipWidth="w-48"
+          className="shrink-0"
+          icon={
+            referrer.bonus_granted ? (
+              <CircleCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
+            ) : (
+              <Clock className="size-3.5" aria-hidden />
+            )
+          }
+        />
+      </dd>
+    </div>
   )
 }
 

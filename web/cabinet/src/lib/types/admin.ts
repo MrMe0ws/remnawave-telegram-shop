@@ -478,6 +478,18 @@ export interface AdminCustomerDTO {
    * Нет поля — клиент живёт только в боте.
    */
   cabinet?: AdminCustomerCabinetDTO | null
+  /** Кто пригласил по реферальной ссылке — только в карточке одного пользователя. Нет поля — пришёл сам. */
+  referred_by?: AdminCustomerReferrerDTO | null
+}
+
+export interface AdminCustomerReferrerDTO {
+  /** Карточка пригласившего; null — его уже нет в базе. */
+  customer_id: number | null
+  telegram_username: string | null
+  /** Пригласивший уже получил дни за этого клиента. */
+  bonus_granted: boolean
+  /** Сколько дней получил всего: в progressive режиме растёт с каждой оплатой. */
+  bonus_days: number
 }
 
 export interface AdminCustomerCabinetDTO {
