@@ -79,3 +79,38 @@ func TestTariffSavingsBadge(t *testing.T) {
 		}
 	})
 }
+
+func TestTariffMobileLayout(t *testing.T) {
+	t.Run("default carousel", func(t *testing.T) {
+		if got := TariffMobileLayout(); got != TariffMobileLayoutCarousel {
+			t.Fatalf("got %q", got)
+		}
+	})
+
+	t.Run("override", func(t *testing.T) {
+		prev := botcfg.EffectiveEnv("CABINET_TARIFF_MOBILE_LAYOUT")
+		defer func() {
+			_, _ = botcfg.ApplyRuntimePatch(map[string]string{
+				"CABINET_TARIFF_MOBILE_LAYOUT": prev,
+			})
+		}()
+
+		if _, err := botcfg.ApplyRuntimePatch(map[string]string{
+			"CABINET_TARIFF_MOBILE_LAYOUT": TariffMobileLayoutList,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := TariffMobileLayout(); got != TariffMobileLayoutList {
+			t.Fatalf("got %q", got)
+		}
+
+		if _, err := botcfg.ApplyRuntimePatch(map[string]string{
+			"CABINET_TARIFF_MOBILE_LAYOUT": "grid",
+		}); err == nil {
+			t.Fatal("expected error for unknown layout value")
+		}
+		if got := TariffMobileLayout(); got != TariffMobileLayoutList {
+			t.Fatalf("got %q", got)
+		}
+	})
+}

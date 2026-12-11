@@ -38,7 +38,8 @@ export function useAdminBotSettingsPatch() {
       }
       if (
         'CABINET_TARIFF_PRICE_DISPLAY' in variables ||
-        'CABINET_TARIFF_SAVINGS_BADGE' in variables
+        'CABINET_TARIFF_SAVINGS_BADGE' in variables ||
+        'CABINET_TARIFF_MOBILE_LAYOUT' in variables
       ) {
         void queryClient.invalidateQueries({ queryKey: ['tariffs'] })
       }

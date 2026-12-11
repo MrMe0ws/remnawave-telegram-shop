@@ -4509,7 +4509,9 @@
           "marketing": "Marketing (annual)",
           "none": "Off",
           "corner": "Badge in the card corner",
-          "old_price": "Struck-through full price"
+          "old_price": "Struck-through full price",
+          "carousel": "Carousel: one card, swipe",
+          "list": "List: cards stacked"
         },
         "fields": {
           "LANDING_HERO_TITLE_BEFORE": { "label": "Headline: before the name", "hint": "Text before the brand name. Empty by default" },
@@ -4817,6 +4819,10 @@
           "CABINET_TARIFF_SAVINGS_BADGE": {
             "label": "Savings badge on periods",
             "hint": "Billing period step: the percentage is calculated from the 1-month price, same as in the tariff price list. Periods without savings show no badge"
+          },
+          "CABINET_TARIFF_MOBILE_LAYOUT": {
+            "label": "Plans on phones",
+            "hint": "How plans are shown on narrow screens. Tablets and desktops always get a grid"
           },
           "LIFECYCLE_NO_CONNECT_PAID_ENABLED": {
             "label": "Reminder after payment",

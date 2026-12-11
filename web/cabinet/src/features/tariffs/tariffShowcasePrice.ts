@@ -37,6 +37,9 @@ export function showAnnualPriceFootnote(
   return mode === 'marketing' && anyTariffHasYearPeriod(cardPeriods)
 }
 
+/** Раскладка «Тарифов» на телефоне — CABINET_TARIFF_MOBILE_LAYOUT. */
+export type TariffMobileLayoutMode = 'carousel' | 'list'
+
 /** Вид плашки скидки на карточках сроков — CABINET_TARIFF_SAVINGS_BADGE. */
 export type TariffSavingsBadgeMode = 'none' | 'corner' | 'old_price'
 

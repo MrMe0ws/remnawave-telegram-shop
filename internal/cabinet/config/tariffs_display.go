@@ -46,3 +46,20 @@ func TariffSavingsBadge() string {
 		return TariffSavingsBadgeNone
 	}
 }
+
+const (
+	TariffMobileLayoutCarousel = "carousel"
+	TariffMobileLayoutList     = "list"
+)
+
+// TariffMobileLayout — CABINET_TARIFF_MOBILE_LAYOUT (runtime/env): carousel | list.
+//
+// Как «Тарифы» показывают карточки на экранах уже 500px: carousel — по одной
+// со свайпом, list — компактными карточками друг под другом. На планшете и ПК
+// всегда сетка.
+func TariffMobileLayout() string {
+	if strings.ToLower(strings.TrimSpace(botcfg.EffectiveEnv("CABINET_TARIFF_MOBILE_LAYOUT"))) == TariffMobileLayoutList {
+		return TariffMobileLayoutList
+	}
+	return TariffMobileLayoutCarousel
+}

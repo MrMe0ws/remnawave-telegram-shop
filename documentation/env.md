@@ -400,6 +400,7 @@ Squads — [squads.md](./squads.md): `SQUAD_UUIDS`, `EXTERNAL_SQUAD_UUID`, `TRIA
 | `CABINET_HOME_QUICK_ACTIONS` | Кнопки на местах 3 и 4 быстрых действий главной: два разных id через запятую в порядке показа — `promo`, `invite`, `partner`, `fortune`, `support`, `info`, `news`, `feedback`, `sublink` (копирует ссылку подписки), `servers` (статус серверов; скрыта, пока в списке статуса нет серверов). Пусто — `promo,invite`. Места 1 и 2 зависят от подписки и не настраиваются. Выключенный раздел заменяется кнопкой по умолчанию. Меняется в админке без рестарта |
 | `CABINET_TARIFF_PRICE_DISPLAY` | Витрина: `monthly` или `marketing` |
 | `CABINET_TARIFF_SAVINGS_BADGE` | Плашка «−N %» на карточках сроков: `none` (по умолчанию), `corner` (в углу карточки) или `old_price` (зачёркнутая база «цена 1 мес × N»). Меняется в админке без рестарта |
+| `CABINET_TARIFF_MOBILE_LAYOUT` | «Тарифы» на телефоне (уже 500px): `carousel` (по умолчанию, одна карточка, свайп) или `list` (компактные карточки друг под другом). На планшете и ПК всегда сетка. Меняется в админке без рестарта |
 | `CABINET_DEEPLINK_HAPP_ENCRYPT` | Шифровать Happ deep link (`happ://crypt…/`) |
 | `CABINET_DEEPLINK_HAPP_CRYPT_VERSION` | Формат ссылки Happ: `crypt5` (по умолчанию) или `crypt4` — для старых сборок Happ 4.x, которые crypt5 не понимают |
 | `CABINET_DEEPLINK_INCY_ENCRYPT` | Обфусцировать INCY deep link (`incy://crypt1/`) |

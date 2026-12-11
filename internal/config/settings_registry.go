@@ -726,6 +726,12 @@ func baseRuntimeSettings() []SettingField {
 			Apply:      applyCabinetTariffSavingsBadge(),
 			Current:    cabinetTariffSavingsBadgeCurrent(),
 		},
+		{
+			Key: "CABINET_TARIFF_MOBILE_LAYOUT", Group: "tariffs", Type: SettingEnum, Instant: true,
+			EnumValues: []string{"carousel", "list"},
+			Apply:      applyCabinetTariffMobileLayout(),
+			Current:    cabinetTariffMobileLayoutCurrent(),
+		},
 
 		// --- lifecycle (без cron / master toggle) ---
 		{
@@ -1252,6 +1258,28 @@ func cabinetTariffSavingsBadgeCurrent() func() string {
 			return v
 		}
 		return "none"
+	}
+}
+
+// applyCabinetTariffMobileLayout — раскладка «Тарифов» на телефоне:
+// carousel — по одной карточке со свайпом, list — карточки друг под другом.
+func applyCabinetTariffMobileLayout() func(string) error {
+	return func(value string) error {
+		v := strings.TrimSpace(strings.ToLower(value))
+		if v != "carousel" && v != "list" {
+			return fmt.Errorf("invalid tariff mobile layout %q", value)
+		}
+		setRuntimeOverride("CABINET_TARIFF_MOBILE_LAYOUT", v)
+		return nil
+	}
+}
+
+func cabinetTariffMobileLayoutCurrent() func() string {
+	return func() string {
+		if strings.TrimSpace(strings.ToLower(effectiveEnvUnderRLock("CABINET_TARIFF_MOBILE_LAYOUT"))) == "list" {
+			return "list"
+		}
+		return "carousel"
 	}
 }
 

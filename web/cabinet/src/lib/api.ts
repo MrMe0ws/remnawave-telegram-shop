@@ -656,6 +656,7 @@ export interface TariffsResponse {
   show_savings?: boolean
   price_display?: 'monthly' | 'marketing'
   savings_badge?: 'none' | 'corner' | 'old_price'
+  mobile_layout?: 'carousel' | 'list'
 }
 
 /** Как отдаёт GET /tariffs (internal/cabinet/service/catalog.go): тариф + вложенные prices. */
@@ -686,6 +687,7 @@ interface TariffsRawResponse {
   show_savings?: boolean
   price_display?: 'monthly' | 'marketing'
   savings_badge?: 'none' | 'corner' | 'old_price'
+  mobile_layout?: 'carousel' | 'list'
   tariffs: unknown[]
 }
 
@@ -765,6 +767,7 @@ export function normalizeTariffsResponse(raw: TariffsRawResponse): TariffsRespon
       raw.savings_badge === 'corner' || raw.savings_badge === 'old_price'
         ? raw.savings_badge
         : 'none',
+    mobile_layout: raw.mobile_layout === 'list' ? 'list' : 'carousel',
   }
 }
 

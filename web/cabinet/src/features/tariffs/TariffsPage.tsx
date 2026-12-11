@@ -25,6 +25,7 @@ import {
   periodSavingsPercent,
   showAnnualPriceFootnote,
   showcaseMonthlyRub,
+  type TariffMobileLayoutMode,
   type TariffPriceDisplayMode,
   type TariffSavingsBadgeMode,
 } from '@/features/tariffs/tariffShowcasePrice'
@@ -101,6 +102,7 @@ export default function TariffsPage() {
             <TariffsGrid
               tariffs={data.tariffs}
               priceDisplay={data.price_display ?? 'monthly'}
+              mobileLayout={data.mobile_layout ?? 'carousel'}
               onChoosePlan={setPlan}
               sub={sub}
             />
@@ -182,11 +184,13 @@ function orderCarouselPeriods(periods: TariffItem[][], sub?: SubscriptionRespons
 function TariffsGrid({
   tariffs,
   priceDisplay,
+  mobileLayout,
   onChoosePlan,
   sub,
 }: {
   tariffs: TariffItem[]
   priceDisplay: TariffPriceDisplayMode
+  mobileLayout: TariffMobileLayoutMode
   onChoosePlan: (slug: string) => void
   sub?: SubscriptionResponse
 }) {
@@ -229,12 +233,28 @@ function TariffsGrid({
   return (
     <>
       <div className="max-[500px]:block min-[501px]:hidden">
-        <TariffsMobileCarousel
-          cardPeriods={carouselPeriods}
-          priceDisplay={priceDisplay}
-          onChoosePlan={onChoosePlan}
-          sub={sub}
-        />
+        {mobileLayout === 'list' ? (
+          /* Порядок как на ПК: в списке видно все тарифы сразу, текущий искать не нужно. */
+          <div className="flex flex-col gap-5 pt-3">
+            {cardPeriods.map((periods) => (
+              <TariffPlanCard
+                key={periods[0].slug}
+                layout="list"
+                periods={periods}
+                priceDisplay={priceDisplay}
+                onChoosePlan={onChoosePlan}
+                sub={sub}
+              />
+            ))}
+          </div>
+        ) : (
+          <TariffsMobileCarousel
+            cardPeriods={carouselPeriods}
+            priceDisplay={priceDisplay}
+            onChoosePlan={onChoosePlan}
+            sub={sub}
+          />
+        )}
         {showFootnote && (
           <p className="mt-3 text-center text-xs text-muted-foreground">{t('tariffs.annualPriceFootnote')}</p>
         )}
@@ -408,7 +428,7 @@ function TariffPlanCard({
   priceDisplay: TariffPriceDisplayMode
   onChoosePlan: (slug: string) => void
   sub?: SubscriptionResponse
-  layout?: 'grid' | 'carousel'
+  layout?: 'grid' | 'carousel' | 'list'
 }) {
   const { t } = useTranslation()
   const head = periods[0]
@@ -417,6 +437,7 @@ function TariffPlanCard({
   const isCurrent = Boolean(active && sub?.tariff?.slug === head.slug)
   const ctaLabel = !active ? t('tariffs.select') : isCurrent ? t('tariffs.ctaRenew') : t('tariffs.ctaChange')
   const isCarousel = layout === 'carousel'
+  const isList = layout === 'list'
   const isPopular = Boolean(head.is_popular)
 
   return (
@@ -441,7 +462,7 @@ function TariffPlanCard({
          * в зелёной теме зелёными были бы и текущий, и популярный.
          */
         isPopular
-          ? cn('tariff-card-popular', isCarousel ? 'tariff-card-popular--tight' : 'hover:-translate-y-0.5')
+          ? cn('tariff-card-popular', isCarousel || isList ? 'tariff-card-popular--tight' : 'hover:-translate-y-0.5')
           : cn(tariffOtherCardHoverClassName, 'hover:brightness-[1.02]'),
       )}
     >
@@ -449,7 +470,7 @@ function TariffPlanCard({
         <span
           className={cn(
             'tariff-popular-badge pointer-events-none absolute -top-3 z-10 inline-flex items-center gap-1 rounded-full py-[5px] pl-2 pr-2.5 text-xs font-bold leading-none',
-            isCarousel ? 'right-4' : 'right-5',
+            isCarousel || isList ? 'right-4' : 'right-5',
           )}
         >
           <Star size={11} fill="currentColor" strokeWidth={0} aria-hidden />

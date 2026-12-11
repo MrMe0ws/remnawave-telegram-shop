@@ -89,6 +89,7 @@ type Response struct {
 	ShowSavings  bool         `json:"show_savings"`
 	PriceDisplay string       `json:"price_display"` // monthly | marketing (CABINET_TARIFF_PRICE_DISPLAY)
 	SavingsBadge string       `json:"savings_badge"` // none | corner | old_price (CABINET_TARIFF_SAVINGS_BADGE)
+	MobileLayout string       `json:"mobile_layout"` // carousel | list (CABINET_TARIFF_MOBILE_LAYOUT)
 	Tariffs      []TariffView `json:"tariffs"`
 }
 
@@ -101,6 +102,7 @@ func (c *Catalog) Get(ctx context.Context) (*Response, error) {
 		ShowSavings:  config.ShowLongTermSavingsPercent(),
 		PriceDisplay: cabcfg.TariffPriceDisplay(),
 		SavingsBadge: cabcfg.TariffSavingsBadge(),
+		MobileLayout: cabcfg.TariffMobileLayout(),
 	}
 
 	switch resp.SalesMode {

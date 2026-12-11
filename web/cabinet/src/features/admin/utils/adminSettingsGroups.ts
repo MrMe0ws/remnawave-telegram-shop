@@ -614,7 +614,7 @@ export const ADMIN_SETTINGS_SUBSECTIONS: Partial<Record<AdminSettingsGroupId, Ad
       id: 'showcase',
       titleKey: 'admin.settings.subsections.tariffs.showcase',
       icon: BadgeRussianRuble,
-      keys: ['CABINET_TARIFF_PRICE_DISPLAY', 'CABINET_TARIFF_SAVINGS_BADGE'],
+      keys: ['CABINET_TARIFF_PRICE_DISPLAY', 'CABINET_TARIFF_SAVINGS_BADGE', 'CABINET_TARIFF_MOBILE_LAYOUT'],
     },
   ],
 }
