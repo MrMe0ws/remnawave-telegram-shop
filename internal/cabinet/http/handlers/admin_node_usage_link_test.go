@@ -9,8 +9,10 @@ import (
 )
 
 type fakeUsageCustomers struct {
-	byID  map[int64]database.Customer
-	calls int
+	byID       map[int64]database.Customer
+	emails     map[int64]string
+	remembered map[int64]int64 // customer id -> panel id
+	calls      int
 }
 
 func (f *fakeUsageCustomers) FindByIds(_ context.Context, ids []int64) ([]database.Customer, error) {
@@ -30,6 +32,48 @@ func (f *fakeUsageCustomers) ListPaged(_ context.Context, _ database.CustomerLis
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+func (f *fakeUsageCustomers) FindByRemnawaveUserIDs(_ context.Context, ids []int64) (map[int64]database.Customer, error) {
+	out := map[int64]database.Customer{}
+	for _, id := range ids {
+		for _, c := range f.byID {
+			if c.RemnawaveUserID != nil && *c.RemnawaveUserID == id {
+				out[id] = c
+			}
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeUsageCustomers) FindByTelegramIds(_ context.Context, tgIDs []int64) ([]database.Customer, error) {
+	var out []database.Customer
+	for _, tid := range tgIDs {
+		for _, c := range f.byID {
+			if c.TelegramID == tid {
+				out = append(out, c)
+			}
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeUsageCustomers) CabinetAccountEmailsByCustomerIDs(_ context.Context, ids []int64) (map[int64]string, error) {
+	out := map[int64]string{}
+	for _, id := range ids {
+		if e, ok := f.emails[id]; ok {
+			out[id] = e
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeUsageCustomers) SetRemnawaveIdentity(_ context.Context, customerID, panelID int64, _ string) error {
+	if f.remembered == nil {
+		f.remembered = map[int64]int64{}
+	}
+	f.remembered[customerID] = panelID
+	return nil
 }
 
 func TestParseShopUsername(t *testing.T) {

@@ -1439,8 +1439,19 @@ export interface AdminNodeUsageDTO {
   top_users: { username: string; color: string; total_bytes: number; customer_id: number | null }[]
 }
 
+/**
+ * user_id — номер профиля в панели (не id клиента магазина!).
+ * customer_id — клиент магазина, если нашли; иначе null (строка без ссылки).
+ * name — подпись как в списке пользователей (@username → telegram id → логин web-клиента);
+ * у ненайденных — имя из панели; null — показать «Пользователь N».
+ */
 export interface AdminNodeSessionsDTO {
-  users: { user_id: number; username?: string; ips: { ip: string; last_seen: string }[] }[]
+  users: {
+    user_id: number
+    customer_id: number | null
+    name: string | null
+    ips: { ip: string; last_seen: string }[]
+  }[]
 }
 
 /** GeoCheck ноды: запуск. ip и interface взаимоисключают друг друга; без них — маршрут по умолчанию. */

@@ -1523,6 +1523,30 @@ func (cr *CustomerRepository) FindActiveByCurrentTariffID(ctx context.Context, t
 	return customers, nil
 }
 
+// FindByRemnawaveUserIDs — клиенты по числовым id профилей панели (ключ — id профиля).
+// Привязка заполняется лениво, поэтому клиента без сохранённого id здесь не будет.
+func (cr *CustomerRepository) FindByRemnawaveUserIDs(ctx context.Context, ids []int64) (map[int64]Customer, error) {
+	out := make(map[int64]Customer, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := cr.pool.Query(ctx, `SELECT `+customerSelectColumns+` FROM customer WHERE remnawave_user_id = ANY($1)`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("query customers by panel ids: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c Customer
+		if err := scanCustomer(rows, &c); err != nil {
+			return nil, fmt.Errorf("scan customer by panel id: %w", err)
+		}
+		if c.RemnawaveUserID != nil {
+			out[*c.RemnawaveUserID] = c
+		}
+	}
+	return out, rows.Err()
+}
+
 // CabinetAccountEmailsByCustomerIDs — email из cabinet_account по связке
 // cabinet_account_customer_link (для подписей web-клиентов в админке бота).
 func (cr *CustomerRepository) CabinetAccountEmailsByCustomerIDs(ctx context.Context, customerIDs []int64) (map[int64]string, error) {

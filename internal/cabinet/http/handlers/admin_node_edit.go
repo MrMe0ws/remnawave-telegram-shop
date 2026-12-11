@@ -747,20 +747,45 @@ func (h *AdminNodesHandler) sessions(w http.ResponseWriter, r *http.Request, nod
 		http.Error(w, "failed to fetch sessions", http.StatusBadGateway)
 		return
 	}
+	demoUsers := false
 	if h.demo && len(users) == 0 {
 		users = demoSessions(nodeID, time.Now())
+		demoUsers = true
+	}
+	// user_id — номер профиля в панели, НЕ id клиента магазина: карточку
+	// клиента ищем отдельно (admin_node_session_owner.go).
+	panelIDs := make([]int64, 0, len(users))
+	for _, u := range users {
+		panelIDs = append(panelIDs, u.UserID)
+	}
+	var owners map[int64]sessionOwner
+	if demoUsers {
+		owners = h.demoSessionOwners(r.Context(), panelIDs)
+	} else {
+		owners = h.sessionOwners(r.Context(), panelIDs, h.rw.GetUserByID)
 	}
 	type ipDTO struct {
 		IP       string `json:"ip"`
 		LastSeen string `json:"last_seen"`
 	}
 	type userDTO struct {
-		UserID int64   `json:"user_id"`
-		IPs    []ipDTO `json:"ips"`
+		UserID int64 `json:"user_id"`
+		// CustomerID — клиент магазина (null — не нашли, строка без ссылки).
+		CustomerID *int64 `json:"customer_id"`
+		// Name — подпись как на странице пользователей; null — «Пользователь N».
+		Name *string `json:"name"`
+		IPs  []ipDTO `json:"ips"`
 	}
 	out := make([]userDTO, 0, len(users))
 	for _, u := range users {
 		ud := userDTO{UserID: u.UserID, IPs: []ipDTO{}}
+		if o, ok := owners[u.UserID]; ok {
+			ud.CustomerID = o.CustomerID
+			if o.Name != "" {
+				name := o.Name
+				ud.Name = &name
+			}
+		}
 		for _, ip := range u.IPs {
 			ud.IPs = append(ud.IPs, ipDTO{IP: ip.IP, LastSeen: ip.LastSeen})
 		}

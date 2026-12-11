@@ -10,14 +10,18 @@ import (
 	"remnawave-tg-shop-bot/internal/database"
 )
 
-// usageCustomers — то, что нужно «Статистике использования», чтобы связать
-// юзера панели с карточкой клиента в админке.
+// usageCustomers — то, что нужно «Статистике использования» и «Активным сессиям»,
+// чтобы связать юзера панели с карточкой клиента в админке.
 type usageCustomers interface {
 	FindByIds(ctx context.Context, ids []int64) ([]database.Customer, error)
 	ListPaged(ctx context.Context, scope database.CustomerListScope, offset, limit int) ([]database.Customer, error)
+	FindByRemnawaveUserIDs(ctx context.Context, ids []int64) (map[int64]database.Customer, error)
+	FindByTelegramIds(ctx context.Context, telegramIDs []int64) ([]database.Customer, error)
+	CabinetAccountEmailsByCustomerIDs(ctx context.Context, customerIDs []int64) (map[int64]string, error)
+	SetRemnawaveIdentity(ctx context.Context, customerID int64, remnawaveUserID int64, shortUUID string) error
 }
 
-// SetCustomers подключает базу клиентов. Без неё строки статистики остаются без ссылок.
+// SetCustomers подключает базу клиентов. Без неё строки статистики и сессий остаются без ссылок.
 func (h *AdminNodesHandler) SetCustomers(c usageCustomers) {
 	h.customers = c
 }

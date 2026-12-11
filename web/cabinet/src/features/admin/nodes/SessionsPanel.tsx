@@ -163,20 +163,23 @@ export function SessionsPanel({ nodeUuid, open, onClose }: { nodeUuid: string; o
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300">
                       <User className="size-4" aria-hidden />
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-sm font-bold" title={u.username ?? undefined}>
-                      {u.username ? `${u.user_id}_${u.username}` : t('admin.nodes.panels.sessions.user', { id: u.user_id })}
+                    <span className="min-w-0 flex-1 truncate text-sm font-bold" title={u.name ?? undefined}>
+                      {u.name || t('admin.nodes.panels.sessions.user', { id: u.user_id })}
                     </span>
                     <span className="shrink-0 rounded-md border border-border bg-background/70 px-2 py-0.5 font-mono text-xs font-bold">
                       {t('admin.nodes.panels.sessions.ips', { count: u.ips.length })}
                     </span>
-                    <Link
-                      to={`/admin/users/${u.user_id}`}
-                      title={t('admin.nodes.panels.sessions.openUser')}
-                      aria-label={t('admin.nodes.panels.sessions.openUser')}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                    >
-                      <ExternalLink className="size-4" aria-hidden />
-                    </Link>
+                    {/* user_id — номер в панели; карточка клиента только по customer_id, иначе ссылки нет. */}
+                    {u.customer_id != null && (
+                      <Link
+                        to={`/admin/users/${u.customer_id}`}
+                        title={t('admin.nodes.panels.sessions.openUser')}
+                        aria-label={t('admin.nodes.panels.sessions.openUser')}
+                        className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                      >
+                        <ExternalLink className="size-4" aria-hidden />
+                      </Link>
+                    )}
                   </div>
                   <ul className="mt-2.5 flex flex-col gap-1.5">
                     {u.ips.map((ip) => {
