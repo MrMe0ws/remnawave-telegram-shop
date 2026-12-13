@@ -70,7 +70,8 @@ export function GuideAppEditor({
       {back}
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3.5 sm:px-5">
         <AppTile app={app} className="size-11 text-sm" />
-        <div className="min-w-0 flex-1">
+        {/* min-w: иначе на узком экране кнопки влезают в строку и сжимают название в «|» — пусть лучше переносятся. */}
+        <div className="min-w-[9rem] flex-1">
           <h3 className="truncate text-[17px] font-semibold">{app.name || t('admin.guide.untitled')}</h3>
           <div className="truncate text-xs text-muted-foreground">
             {t('admin.guide.editorSub', { os: osTitle, n: position })}
