@@ -240,6 +240,8 @@ func Mount(ctx context.Context, mux *http.ServeMux, pool *pgxpool.Pool, paymentS
 	adminChecker := adminauth.NewChecker(identityRepo)
 
 	contentHandler := handlers.NewCabinetContentHandler()
+	// Гайд подключения, сохранённый в админке, важнее файла app-config.json.
+	contentHandler.SetAppConfigStore(database.NewCabinetAppConfigRepository(pool))
 	// Профили Telegram (имя + аватарка) тянутся ботом и кэшируются в процессе.
 	// Без бота сервис nil — кабинет тогда обходится данными OAuth-провайдеров.
 	tgProfiles := tgprofile.New(tgBot)
@@ -471,12 +473,14 @@ func Mount(ctx context.Context, mux *http.ServeMux, pool *pgxpool.Pool, paymentS
 	adminOverviewHandler.SetIncidents(adminMonitoring.Incidents)
 	adminAttentionDismissed := handlers.NewAdminAttentionDismissed(pool)
 	adminOnboarding := handlers.NewAdminOnboarding(pool, runtimeSettingsRepo, tariffRepo, adminOverviewHandler.PanelReachable)
+	adminGuide := handlers.NewAdminGuide(contentHandler)
 	for route, handler := range map[string]http.HandlerFunc{
 		"/cabinet/api/admin/monitoring/events":   adminMonitoring.Events,
 		"/cabinet/api/admin/monitoring/summary":  adminMonitoring.Summary,
 		"/cabinet/api/admin/attention":           adminMonitoring.Attention,
 		"/cabinet/api/admin/attention/dismissed": adminAttentionDismissed.Handle,
 		"/cabinet/api/admin/onboarding":          adminOnboarding.Handle,
+		"/cabinet/api/admin/guide":               adminGuide.Handle,
 		"/cabinet/api/admin/alerts/test":         adminAlerts.Test,
 		"/cabinet/api/admin/status/targets":      adminStatusTargets.Handle,
 		"/cabinet/api/admin/status/probe":        adminStatusTargets.Probe,

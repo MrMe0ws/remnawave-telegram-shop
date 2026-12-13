@@ -44,6 +44,7 @@ import type {
   AdminLoyaltyTierDTO,
   AdminOkDTO,
   AdminSyncStatusDTO,
+  AdminGuideDTO,
   AdminPaymentsDTO,
   AdminPaymentsListDTO,
   AdminPaymentDetailDTO,
@@ -2427,6 +2428,11 @@ export const api = {
 
   adminSync: () => request<AdminSyncStatusDTO>('POST', '/admin/sync'),
   adminSyncStatus: () => request<AdminSyncStatusDTO>('GET', '/admin/sync'),
+
+  // Гайд подключения устройств (app-config): свой из админки или стандартный.
+  adminGuide: () => request<AdminGuideDTO>('GET', '/admin/guide'),
+  adminGuideSave: (config: unknown) => request<AdminGuideDTO>('PUT', '/admin/guide', { config }),
+  adminGuideReset: () => request<AdminGuideDTO>('DELETE', '/admin/guide'),
 
   // Link / Merge
   linkTelegramStart: () =>

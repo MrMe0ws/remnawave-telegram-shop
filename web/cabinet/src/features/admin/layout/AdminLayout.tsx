@@ -23,6 +23,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Star,
+  Smartphone,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -274,6 +275,7 @@ function AdminLayoutInner({ children, meta }: AdminLayoutProps) {
         // Без condition: под списком тарифов теперь живут настройки продукта
         // (триал, HWID, курс звёзд), которые нужны в любом режиме продаж.
         { to: '/admin/tariffs', icon: Zap, labelKey: 'admin.nav.tariffs' },
+        { to: '/admin/guide', icon: Smartphone, labelKey: 'admin.nav.guide', later: true },
         { to: '/admin/settings', icon: SlidersHorizontal, labelKey: 'admin.nav.settings' },
         { to: '/admin/status', icon: Activity, labelKey: 'admin.nav.status', later: true },
         { to: '/admin/infra', icon: Server, labelKey: 'admin.nav.infra', later: true },

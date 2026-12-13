@@ -25,6 +25,7 @@ const SECTIONS: Record<string, { need?: boolean; doc?: string }> = {
   partners: { doc: 'partner-program.md' },
   tariffs: { need: true, doc: 'sales-modes.md' },
   settings: { need: true, doc: 'payments.md' },
+  guide: {},
   status: { doc: 'cabinet/server-status.md' },
   infra: {},
   sync: {},

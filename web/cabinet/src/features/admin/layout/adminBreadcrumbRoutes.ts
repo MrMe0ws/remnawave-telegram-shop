@@ -11,6 +11,7 @@ export const ADMIN_BREADCRUMB_ROUTE_KEYS: Record<string, string> = {
   loyalty: 'admin.nav.loyalty',
   broadcast: 'admin.nav.broadcast',
   settings: 'admin.nav.settings',
+  guide: 'admin.nav.guide',
   infra: 'admin.nav.infra',
   sync: 'admin.nav.sync',
 }

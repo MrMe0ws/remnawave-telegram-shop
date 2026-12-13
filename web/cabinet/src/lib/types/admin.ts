@@ -797,6 +797,15 @@ export interface AdminBroadcastAudienceDTO {
 }
 
 /** Итог синхронизации с панелью, запущенной из кабинета. */
+/** GET/PUT/DELETE /admin/guide — гайд подключения устройств. */
+export interface AdminGuideDTO {
+  /** custom — сохранён в админке; standard — файл app-config.json из релиза. */
+  source: 'custom' | 'standard'
+  updated_at?: string
+  /** Формат subscription-page Remnawave (features/connections/guide/types.ts). */
+  config: Record<string, unknown>
+}
+
 export interface AdminSyncStatusDTO {
   state: 'idle' | 'running' | 'ok' | 'delete_blocked' | 'busy' | 'failed'
   created: number

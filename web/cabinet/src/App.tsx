@@ -91,6 +91,7 @@ const AdminInfraPage = lazy(() => import('@/features/admin/pages/AdminInfraPage'
 const AdminStatusPage = lazy(() => import('@/features/admin/pages/AdminStatusPage'))
 const AdminSyncPage = lazy(() => import('@/features/admin/pages/AdminSyncPage'))
 const AdminSettingsPage = lazy(() => import('@/features/admin/pages/AdminSettingsPage'))
+const AdminGuidePage = lazy(() => import('@/features/admin/pages/AdminGuidePage'))
 
 const queryClient = new QueryClient({
   /*
@@ -555,6 +556,16 @@ function AppRoutes() {
           <ProtectedRoute>
             <AdminRoute>
               <AdminInfraPage />
+            </AdminRoute>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/guide"
+        element={
+          <ProtectedRoute>
+            <AdminRoute>
+              <AdminGuidePage />
             </AdminRoute>
           </ProtectedRoute>
         }

@@ -1,15 +1,20 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	cabcfg "remnawave-tg-shop-bot/internal/cabinet/config"
+	"remnawave-tg-shop-bot/internal/database"
 	"remnawave-tg-shop-bot/internal/translation"
 	translationfs "remnawave-tg-shop-bot/translations"
 )
@@ -20,6 +25,28 @@ type CabinetContentHandler struct {
 	faqCandidates       []string
 	appConfigCandidates []string
 	i18nCandidates      []string
+
+	// Гайд, сохранённый в админке, важнее файла. nil — только файл (тесты, кабинет без БД).
+	appConfigStore AppConfigStore
+	customMu       sync.RWMutex
+	customLoaded   bool
+	custom         *database.CabinetAppConfig
+}
+
+// AppConfigStore — где лежит гайд подключения, отредактированный в админке.
+type AppConfigStore interface {
+	Get(ctx context.Context) (*database.CabinetAppConfig, error)
+	Save(ctx context.Context, body []byte, updatedBy *int64) (time.Time, error)
+	Delete(ctx context.Context) error
+}
+
+// SetAppConfigStore подключает гайд из админки.
+func (h *CabinetContentHandler) SetAppConfigStore(store AppConfigStore) {
+	h.customMu.Lock()
+	defer h.customMu.Unlock()
+	h.appConfigStore = store
+	h.customLoaded = false
+	h.custom = nil
 }
 
 func NewCabinetContentHandler() *CabinetContentHandler {
@@ -103,7 +130,7 @@ func (h *CabinetContentHandler) AppConfig(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	body, err := h.readMerged("cabinet/app-config.json", h.appConfigCandidates)
+	body, err := h.effectiveAppConfig(r.Context())
 	if err != nil {
 		http.Error(w, "app config not found", http.StatusNotFound)
 		return
@@ -111,6 +138,77 @@ func (h *CabinetContentHandler) AppConfig(w http.ResponseWriter, r *http.Request
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(body)
+}
+
+// standardAppConfig — гайд без правок из админки: файл с тома поверх вшитого.
+func (h *CabinetContentHandler) standardAppConfig() ([]byte, error) {
+	return h.readMerged("cabinet/app-config.json", h.appConfigCandidates)
+}
+
+// customAppConfig — гайд из админки (nil, если его нет). Читается из БД один раз,
+// дальше из памяти: сохраняет его только этот же процесс.
+func (h *CabinetContentHandler) customAppConfig(ctx context.Context) (*database.CabinetAppConfig, error) {
+	h.customMu.RLock()
+	if h.appConfigStore == nil || h.customLoaded {
+		c := h.custom
+		h.customMu.RUnlock()
+		return c, nil
+	}
+	h.customMu.RUnlock()
+
+	h.customMu.Lock()
+	defer h.customMu.Unlock()
+	if h.customLoaded {
+		return h.custom, nil
+	}
+	c, err := h.appConfigStore.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	h.custom = c
+	h.customLoaded = true
+	return c, nil
+}
+
+func (h *CabinetContentHandler) effectiveAppConfig(ctx context.Context) ([]byte, error) {
+	c, err := h.customAppConfig(ctx)
+	if err != nil {
+		// База недоступна — клиенту лучше стандартный гайд, чем пустая страница.
+		slog.Error("cabinet app-config: read custom", "error", err)
+	}
+	if c != nil {
+		return c.Body, nil
+	}
+	return h.standardAppConfig()
+}
+
+func (h *CabinetContentHandler) saveCustomAppConfig(ctx context.Context, body []byte, updatedBy *int64) (*database.CabinetAppConfig, error) {
+	h.customMu.Lock()
+	defer h.customMu.Unlock()
+	if h.appConfigStore == nil {
+		return nil, errors.New("app config store is not configured")
+	}
+	at, err := h.appConfigStore.Save(ctx, body, updatedBy)
+	if err != nil {
+		return nil, err
+	}
+	h.custom = &database.CabinetAppConfig{Body: body, UpdatedAt: at}
+	h.customLoaded = true
+	return h.custom, nil
+}
+
+func (h *CabinetContentHandler) deleteCustomAppConfig(ctx context.Context) error {
+	h.customMu.Lock()
+	defer h.customMu.Unlock()
+	if h.appConfigStore == nil {
+		return errors.New("app config store is not configured")
+	}
+	if err := h.appConfigStore.Delete(ctx); err != nil {
+		return err
+	}
+	h.custom = nil
+	h.customLoaded = true
+	return nil
 }
 
 // PWAManifest — GET /cabinet/api/public/pwa-manifest.webmanifest
