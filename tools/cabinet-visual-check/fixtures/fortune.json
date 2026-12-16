@@ -1,0 +1,99 @@
+{
+  "/fortune/status": {
+    "enabled": true,
+    "panel_ready": true,
+    "can_spin": true,
+    "spins_used_today": 0,
+    "max_spins_per_day": 3,
+    "daily_free_enabled": true,
+    "daily_free_available": true,
+    "min_subscription_days": 1,
+    "spin_cost_days": 1,
+    "subscription_remain_days": 39,
+    "sectors": [
+      {
+        "index": 0,
+        "reward_type": "days_180",
+        "display_days": 180
+      },
+      {
+        "index": 1,
+        "reward_type": "days_30",
+        "display_days": 30
+      },
+      {
+        "index": 2,
+        "reward_type": "days_15",
+        "display_days": 15
+      },
+      {
+        "index": 3,
+        "reward_type": "days_7",
+        "display_days": 7
+      },
+      {
+        "index": 4,
+        "reward_type": "days_5",
+        "display_days": 5
+      },
+      {
+        "index": 5,
+        "reward_type": "days_3",
+        "display_days": 3
+      },
+      {
+        "index": 6,
+        "reward_type": "discount_5",
+        "display_percent": 5
+      },
+      {
+        "index": 7,
+        "reward_type": "discount_3",
+        "display_percent": 3
+      },
+      {
+        "index": 8,
+        "reward_type": "xp"
+      },
+      {
+        "index": 9,
+        "reward_type": "micro"
+      }
+    ],
+    "winner_feed": {
+      "enabled": true,
+      "fake_fill": false
+    }
+  },
+  "/fortune/recent-wins": {
+    "items": [
+      {
+        "spin_at": "2026-11-14T06:53:23.965Z",
+        "reward_type": "discount_3",
+        "reward_value": 3,
+        "masked_name": "min****37"
+      },
+      {
+        "spin_at": "2026-11-14T05:33:23.966Z",
+        "reward_type": "xp",
+        "reward_value": 35,
+        "masked_name": "vad****ev"
+      },
+      {
+        "spin_at": "2026-11-14T02:33:23.966Z",
+        "reward_type": "days_3",
+        "reward_value": 3,
+        "masked_name": "tra****ic"
+      },
+      {
+        "spin_at": "2026-11-13T16:33:23.966Z",
+        "reward_type": "discount_5",
+        "reward_value": 5,
+        "masked_name": "sn**ir"
+      }
+    ]
+  },
+  "/auth/bootstrap": {
+    "fortune_nav_visible": true
+  }
+}
