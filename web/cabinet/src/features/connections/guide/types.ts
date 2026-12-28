@@ -7,13 +7,15 @@ export type Lang = 'ru' | 'en'
 export type PlatformKey = string
 
 export type LText = Partial<Record<Lang, string>> & Record<string, string>
-export type LinkButton = { buttonLink: string; buttonText: LText }
-export type GuideStep = { title?: LText; description?: LText; buttons?: LinkButton[] }
+/** disabled — выключено в админке: в файле остаётся, клиенту не показывается (см. visibility.ts). */
+export type LinkButton = { buttonLink: string; buttonText: LText; disabled?: boolean }
+export type GuideStep = { title?: LText; description?: LText; buttons?: LinkButton[]; disabled?: boolean }
 
 export type AppGuide = {
   id: string
   name: string
   isFeatured?: boolean
+  disabled?: boolean
   urlScheme?: string
   installationStep: GuideStep
   addSubscriptionStep: GuideStep

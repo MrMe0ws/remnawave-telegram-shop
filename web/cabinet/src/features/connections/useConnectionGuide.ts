@@ -13,6 +13,7 @@ import {
   prefersSameTabIosAppDeepLink,
 } from '@/lib/deep-link-redirect'
 import type { AppConfig, AppGuide, Lang, PlatformKey } from './guide/types'
+import { visibleConfig } from './guide/visibility'
 
 /**
  * Токен приглашения из фрагмента адреса (#t=...).
@@ -106,6 +107,8 @@ export function useConnectionGuide() {
       if (!resp.ok) throw new Error(`config status ${resp.status}`)
       return (await resp.json()) as AppConfig
     },
+    // Выключенное в админке отсекаем здесь — дальше по гиду его просто нет.
+    select: visibleConfig,
     // Список приложений и инструкций меняется вместе с деплоем, не в рантайме.
     staleTime: 5 * 60_000,
     retry: 1,

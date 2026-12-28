@@ -12,6 +12,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { PlatformIcon } from '@/features/connections/guide/glyphs'
 import type { AdminGuideDTO } from '@/lib/types/admin'
 import type { AppConfig, AppGuide } from '@/features/connections/guide/types'
+import { isOff, visibleApp } from '@/features/connections/guide/visibility'
 
 import { AdminLayout } from '../layout/AdminLayout'
 import { AdminPageHeader } from '../components/AdminPageHeader'
@@ -26,6 +27,7 @@ import { GuideAppEditor } from '../guide/GuideAppEditor'
 import { GuidePreview, type PreviewStep } from '../guide/GuidePreview'
 import { GuideCopyModal, GuideImportModal, GuideJsonModal } from '../guide/GuideModals'
 import {
+  allOff,
   copyApp,
   draftIssues,
   draftSignature,
@@ -37,6 +39,8 @@ import {
   slugify,
   toDraft,
   uniqueId,
+  visibleCount,
+  withOff,
   type DraftApp,
   type EditLang,
   type GuideDraft,
@@ -79,7 +83,6 @@ export default function AdminGuidePage() {
   const [pvHelp, setPvHelp] = useState(false)
   // Новым приложениям id подставляется из названия, пока его не тронули руками.
   const [autoId, setAutoId] = useState<Set<string>>(new Set())
-  const stash = useRef(new Map<string, AppGuide[StepKey]>())
   const [showErrors, setShowErrors] = useState(false)
 
   const [modal, setModal] = useState<null | 'import' | 'copy' | 'json' | 'reset' | 'preview'>(null)
@@ -228,18 +231,11 @@ export default function AdminGuidePage() {
 
   const toggleStep = (k: StepKey) => {
     if (!cur || !OPTIONAL_STEPS.includes(k)) return
-    const app = { ...cur.app }
-    const sk = `${cur.key}:${k}`
-    if (app[k]) {
-      stash.current.set(sk, app[k])
-      delete app[k]
-      if (openStep === k) setOpenStep(null)
-    } else {
-      app[k] = stash.current.get(sk) || {}
-      setOpenStep(k)
-      focusStep(k)
-    }
-    setApp(cur.key, app)
+    const st = cur.app[k]
+    const turnOff = Boolean(st) && !isOff(st)
+    if (!turnOff) focusStep(k)
+    else if (openStep === k) setOpenStep(null)
+    setApp(cur.key, { ...cur.app, [k]: withOff(st || {}, turnOff) })
   }
   const focusStep = (k: StepKey | null) => {
     setOpenStep(k)
@@ -282,6 +278,10 @@ export default function AdminGuidePage() {
       setSel(first.key)
       if (mobile) setMobileView('edit')
       showError(t('admin.guide.fixErrors', { count: issues.length }))
+      return
+    }
+    if (draft && allOff(draft)) {
+      showError(t('admin.guide.allOff'))
       return
     }
     save.mutate()
@@ -461,12 +461,14 @@ export default function AdminGuidePage() {
     </div>
   )
 
+  // Превью — глазами клиента; открытое приложение показываем, даже если оно выключено.
+  const pvApps = apps.filter((a) => a === cur || !isOff(a.app)).map((a) => ({ key: a.key, app: visibleApp(a.app) }))
   const preview = (bare?: boolean) => (
     <GuidePreview
       bare={bare}
       os={os}
-      apps={apps.map((a) => a.app)}
-      app={cur?.app}
+      apps={pvApps.map((a) => a.app)}
+      app={pvApps.find((a) => a.key === cur?.key)?.app}
       lang={lang}
       step={pvStep}
       helpOpen={pvHelp}
@@ -490,6 +492,7 @@ export default function AdminGuidePage() {
             <AdminTabIndicator className="rounded-[9px] border border-primary/35 bg-primary/15" />
             {draft.order.map((k) => {
               const n = draft.platforms[k]?.length || 0
+              const shown = visibleCount(draft.platforms[k])
               const on = k === os
               return (
                 <button
@@ -512,7 +515,7 @@ export default function AdminGuidePage() {
                       errorKeysCount(issues, k) && 'bg-destructive/15 text-destructive',
                     )}
                   >
-                    {n}
+                    {shown === n ? n : `${shown}/${n}`}
                   </span>
                 </button>
               )
@@ -536,7 +539,7 @@ export default function AdminGuidePage() {
               onSelect={selectApp}
               onReorder={(keys) => setApps(os, keys.map((k) => apps.find((a) => a.key === k) as DraftApp))}
               onAddEmpty={() => addApp(emptyApp(t('admin.guide.newApp'), slugify(t('admin.guide.newApp'))), true)}
-              onAddFrom={(src) => addApp(copyApp(src.app), false)}
+              onAddFrom={(src) => addApp(withOff(copyApp(src.app), false), false)}
               fromOther={fromOther}
               mobile={mobile}
             />
@@ -594,7 +597,8 @@ export default function AdminGuidePage() {
               for (const k of targets) {
                 const list = [...(platforms[k] || [])]
                 const i = list.findIndex((a) => a.app.id === cur.app.id)
-                const item = { key: i >= 0 ? list[i].key : newKey(), app: copyApp(cur.app) }
+                // При замене остаётся состояние той ОС: копия не должна тихо включить или выключить приложение.
+                const item = { key: i >= 0 ? list[i].key : newKey(), app: withOff(copyApp(cur.app), isOff(i >= 0 ? list[i].app : cur.app)) }
                 if (i >= 0) list[i] = item
                 else list.push(item)
                 platforms[k] = list

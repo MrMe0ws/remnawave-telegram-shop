@@ -48,6 +48,13 @@ func TestNormalizeAppConfig(t *testing.T) {
 		t.Fatalf("key order changed: %s", out)
 	}
 
+	// Выключенное (disabled) сохраняется как есть, но проверяется наравне с включённым.
+	off := strings.Replace(guideOK, `"name":"Happ"`, `"name":"Happ","disabled":true`, 1)
+	off = strings.Replace(off, `"buttonLink":`, `"disabled":true,"buttonLink":`, 1)
+	if out, err = normalizeAppConfig(json.RawMessage(off)); err != nil || string(out) != off {
+		t.Fatalf("disabled flags must survive: %v, %s", err, out)
+	}
+
 	bad := map[string]string{
 		"not object":   `[]`,
 		"no platforms": `{"config":{}}`,
@@ -55,6 +62,7 @@ func TestNormalizeAppConfig(t *testing.T) {
 		"no name":      strings.Replace(guideOK, `"name":"Happ"`, `"name":" "`, 1),
 		"no install":   strings.Replace(guideOK, `"installationStep"`, `"installStep"`, 1),
 		"js button":    strings.Replace(guideOK, `https://happ.su`, `javascript:alert(1)`, 1),
+		"js in off":    strings.Replace(off, `https://happ.su`, `javascript:alert(1)`, 1),
 		"empty button": strings.Replace(guideOK, `https://happ.su`, ``, 1),
 		"data scheme":  strings.Replace(guideOK, `happ://add/`, `data:text/html,x`, 1),
 		"duplicate id": `{"platforms":{"ios":[{"id":"a","name":"A","installationStep":{},"addSubscriptionStep":{}},{"id":"a","name":"B","installationStep":{},"addSubscriptionStep":{}}]}}`,

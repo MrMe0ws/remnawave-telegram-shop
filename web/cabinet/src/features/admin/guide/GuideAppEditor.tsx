@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Bold, ChevronDown, Copy, Eye, Link2, List, Plus, Share2, Trash2, X } from 'lucide-react'
+import { Bold, ChevronDown, Copy, Eye, EyeOff, Link2, List, Plus, Share2, Trash2, X } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -8,10 +8,11 @@ import { Button } from '@/components/ui/button'
 import { AppTile } from '@/features/connections/guide/glyphs'
 import { guideText } from '@/features/connections/guide/guideText'
 import type { AppGuide, GuideStep } from '@/features/connections/guide/types'
+import { isOff } from '@/features/connections/guide/visibility'
 
 import { AdminToggleSwitch } from '../components/AdminToggleSwitch'
 import { AdminTabIndicator } from '../components/AdminTabIndicator'
-import { LANGS, linkOk, missingLang, slugify, textAny, textIn, withText, type EditLang, type StepKey } from './guideModel'
+import { LANGS, linkOk, missingLang, slugify, textAny, textIn, withOff, withText, type EditLang, type StepKey } from './guideModel'
 
 type StepMeta = { key: StepKey; num: string; optional?: boolean; auto?: boolean }
 const STEPS: StepMeta[] = [
@@ -79,6 +80,9 @@ export function GuideAppEditor({
           </div>
         </div>
         <div className="flex items-center gap-1.5">
+          <span className="mr-1.5 flex" title={isOff(app) ? t('admin.guide.appEnable') : t('admin.guide.appDisable')}>
+            <AdminToggleSwitch checked={!isOff(app)} onChange={(v) => onChange(withOff(app, !v))} size="sm" aria-label={t('admin.guide.appVisible')} />
+          </span>
           {onPreview ? (
             <Button variant="outline" size="sm" onClick={onPreview} className="gap-1.5">
               <Eye />
@@ -105,6 +109,13 @@ export function GuideAppEditor({
           </Button>
         </div>
       </div>
+
+      {isOff(app) ? (
+        <div className="admin-fade flex items-start gap-2 border-b border-border bg-secondary/50 px-4 py-2.5 text-xs leading-snug text-muted-foreground sm:px-5">
+          <EyeOff className="mt-px size-3.5 shrink-0" />
+          {t('admin.guide.appOff')}
+        </div>
+      ) : null}
 
       <div className="px-4 pb-5 pt-4 sm:px-5">
         <SectionTitle>{t('admin.guide.main')}</SectionTitle>
@@ -300,7 +311,8 @@ function StepCard({
   const { t } = useTranslation()
   const text = guideText[lang]
   const st = app[meta.key]
-  const on = Boolean(st)
+  const has = Boolean(st)
+  const on = has && !isOff(st)
   const defTitle =
     meta.key === 'installationStep'
       ? text.installTitle(app.name || t('admin.guide.appWord'))
@@ -311,9 +323,9 @@ function StepCard({
           : text.helpFallbackTitle
   const summary = on
     ? [textAny(st?.title, lang) || defTitle, textAny(st?.description, lang).replace(/\s+/g, ' ').slice(0, 70)].filter(Boolean).join(' — ')
-    : t('admin.guide.stepOff')
+    : t(has ? 'admin.guide.stepOffKept' : 'admin.guide.stepOff')
   const buttons = st?.buttons || []
-  const hasError = on && buttons.some((_, i) => errors.has(`${meta.key}.buttons.${i}`))
+  const hasError = buttons.some((_, i) => errors.has(`${meta.key}.buttons.${i}`))
   const fallbackLang = st && !textIn(st.description, lang) && textAny(st.description, lang)
 
   return (
@@ -327,16 +339,16 @@ function StepCard({
     >
       <div
         role="button"
-        tabIndex={on ? 0 : -1}
+        tabIndex={has ? 0 : -1}
         aria-expanded={open}
-        onClick={() => on && onOpen(!open)}
+        onClick={() => has && onOpen(!open)}
         onKeyDown={(e) => {
-          if (on && (e.key === 'Enter' || e.key === ' ')) {
+          if (has && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault()
             onOpen(!open)
           }
         }}
-        className={cn('flex items-center gap-3 px-3 py-2.5', on && 'cursor-pointer')}
+        className={cn('flex items-center gap-3 px-3 py-2.5', has && 'cursor-pointer')}
       >
         <span
           className={cn(
@@ -352,15 +364,15 @@ function StepCard({
         </div>
         {meta.optional ? (
           <span onClick={(e) => e.stopPropagation()} role="presentation" title={on ? t('admin.guide.stepDisable') : t('admin.guide.stepEnable')}>
-            <AdminToggleSwitch checked={on} onChange={onToggle} size="sm" />
+            <AdminToggleSwitch checked={on} onChange={onToggle} size="sm" aria-label={t(`admin.guide.step.${meta.key}`)} />
           </span>
         ) : null}
-        {on ? <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform duration-300', open && 'rotate-180')} /> : null}
+        {has ? <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform duration-300', open && 'rotate-180')} /> : null}
       </div>
 
       <div className={cn('grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
         <div className="overflow-hidden">
-          {on && st ? (
+          {st ? (
             <div className="px-3 pb-3.5 pt-1 sm:pl-[49px] sm:pr-3.5">
               {meta.auto ? (
                 <div className="mb-3 flex items-start gap-2 rounded-lg bg-secondary/70 px-2.5 py-2 text-xs text-muted-foreground">
@@ -390,14 +402,15 @@ function StepCard({
                   <span className="font-normal text-muted-foreground/70"> · {buttons.length || t('admin.guide.buttonsNone')}</span>
                 </span>
                 {buttons.map((b, i) => {
+                  const off = isOff(b)
                   const err = errors.get(`${meta.key}.buttons.${i}`)
                   return (
                     <div key={i} className="admin-expand">
-                      <div className="grid grid-cols-[minmax(0,1fr)_32px] gap-1.5 sm:grid-cols-[150px_minmax(0,1fr)_32px]">
+                      <div className="grid grid-cols-[minmax(0,1fr)_36px_36px] items-center gap-1.5 sm:grid-cols-[150px_minmax(0,1fr)_36px_36px]">
                         <Input
                           value={textIn(b.buttonText, lang)}
                           placeholder={t('admin.guide.buttonText')}
-                          className="h-9 sm:col-auto"
+                          className={cn('h-9 transition-opacity', off && 'opacity-50')}
                           onChange={(e) => {
                             const next = [...buttons]
                             next[i] = { ...b, buttonText: withText(b.buttonText, lang, e.target.value) }
@@ -408,13 +421,25 @@ function StepCard({
                           value={b.buttonLink}
                           placeholder="https://"
                           error={Boolean(err) || (b.buttonLink !== '' && !linkOk(b.buttonLink))}
-                          className="order-3 col-span-2 h-9 font-mono text-[12.5px] sm:order-none sm:col-span-1"
+                          className={cn('order-3 col-span-3 h-9 font-mono text-[12.5px] transition-opacity sm:order-none sm:col-span-1', off && 'opacity-50')}
                           onChange={(e) => {
                             const next = [...buttons]
                             next[i] = { ...b, buttonLink: e.target.value }
                             onChange({ ...st, buttons: next })
                           }}
                         />
+                        <span className="flex" title={off ? t('admin.guide.buttonEnable') : t('admin.guide.buttonDisable')}>
+                          <AdminToggleSwitch
+                            checked={!off}
+                            size="sm"
+                            aria-label={t('admin.guide.buttonVisible')}
+                            onChange={(v) => {
+                              const next = [...buttons]
+                              next[i] = withOff(b, !v)
+                              onChange({ ...st, buttons: next })
+                            }}
+                          />
+                        </span>
                         <button
                           type="button"
                           aria-label={t('admin.guide.buttonRemove')}

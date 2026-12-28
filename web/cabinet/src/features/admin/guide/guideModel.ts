@@ -1,4 +1,5 @@
 import type { AppConfig, AppGuide, GuideStep, LText } from '@/features/connections/guide/types'
+import { isOff } from '@/features/connections/guide/visibility'
 
 /**
  * Черновик гайда подключения (app-config) для редактора в админке.
@@ -81,6 +82,8 @@ function cleanApp(app: AppGuide): AppGuide {
       st.buttons = st.buttons.map((b) => ({ ...b, buttonLink: b.buttonLink.trim() }))
       if (!st.buttons.length) delete st.buttons
     }
+    // Выключенный пустой шаг хранить незачем: включат — появится такой же пустой.
+    if (OPTIONAL_STEPS.includes(k) && isOff(st) && Object.keys(st).length === 1) delete out[k]
   }
   return out
 }
@@ -93,6 +96,24 @@ function cleanText(st: GuideStep, field: 'title' | 'description') {
 }
 
 export const draftSignature = (d: GuideDraft) => JSON.stringify(fromDraft(d))
+
+/* ── Включено / выключено ───────────────────────────────── */
+
+/** Включённое — без поля в файле, чтобы он не отличался от обычного шаблона. */
+export function withOff<T extends { disabled?: boolean }>(x: T, off: boolean): T {
+  const next = { ...x }
+  if (off) next.disabled = true
+  else delete next.disabled
+  return next
+}
+
+export const visibleCount = (apps: DraftApp[] | undefined) => (apps || []).filter((a) => !isOff(a.app)).length
+
+/** Приложения есть, но выключены все на всех ОС: клиент увидел бы ошибку вместо гайда. */
+export function allOff(d: GuideDraft): boolean {
+  const lists = Object.values(d.platforms)
+  return lists.some((l) => l.length) && !lists.some((l) => visibleCount(l))
+}
 
 /* ── Тексты ─────────────────────────────────────────────── */
 

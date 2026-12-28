@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronRight, GripVertical, Plus } from 'lucide-react'
+import { AlertTriangle, ChevronRight, GripVertical, Plus } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import { AppTile } from '@/features/connections/guide/glyphs'
 import type { AppGuide } from '@/features/connections/guide/types'
+import { isOff } from '@/features/connections/guide/visibility'
 
 import { PromoPopover, PromoPopoverItem } from '../promos/PromoBits'
 import { useSortableList } from '../hooks/useSortableList'
-import type { DraftApp } from './guideModel'
+import { visibleCount, type DraftApp } from './guideModel'
 
 export type AddSource = { os: string; osTitle: string; app: AppGuide }
 
@@ -52,6 +53,7 @@ export function GuideAppList({
         <ul {...sortable.listProps} className={cn('relative flex flex-col gap-1 px-2 pb-1', sortable.dragId && 'select-none')}>
           {apps.map(({ key, app }, i) => {
             const on = key === selected && !mobile
+            const off = isOff(app)
             const dragging = sortable.dragId === key
             return (
               <li
@@ -72,13 +74,19 @@ export function GuideAppList({
                   <GripVertical className="size-4" />
                 </button>
                 <button type="button" onClick={() => onSelect(key)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-                  <AppTile app={app} className="size-[34px] text-[11px]" />
+                  <AppTile app={app} className={cn('size-[34px] text-[11px] transition-[opacity,filter] duration-200', off && 'opacity-50 grayscale')} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13.5px] font-semibold leading-tight">{app.name || t('admin.guide.untitled')}</span>
+                    <span className={cn('block truncate text-[13.5px] font-semibold leading-tight transition-colors', off && 'text-muted-foreground')}>{app.name || t('admin.guide.untitled')}</span>
                     <span className="mt-0.5 flex items-center gap-1.5 overflow-hidden whitespace-nowrap text-[11.5px] text-muted-foreground">
-                      {app.isFeatured ? <span className="truncate font-semibold text-amber-500">★ {t('admin.guide.featuredShort')}</span> : null}
-                      {app.isFeatured ? '·' : null}
-                      {t('admin.guide.stepsCount', { count: app.connectAndUseStep ? 3 : 2 })}
+                      {off ? (
+                        <span className="rounded bg-secondary px-1.5 py-px text-[11px] font-semibold">{t('admin.guide.off')}</span>
+                      ) : (
+                        <>
+                          {app.isFeatured ? <span className="truncate font-semibold text-amber-500">★ {t('admin.guide.featuredShort')}</span> : null}
+                          {app.isFeatured ? '·' : null}
+                          {t('admin.guide.stepsCount', { count: app.connectAndUseStep && !isOff(app.connectAndUseStep) ? 3 : 2 })}
+                        </>
+                      )}
                       {errorKeys.has(key) ? <span className="size-1.5 rounded-full bg-destructive" title={t('admin.guide.hasErrors')} /> : null}
                     </span>
                   </span>
@@ -95,6 +103,12 @@ export function GuideAppList({
       ) : (
         <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">{t('admin.guide.listEmpty', { os: osTitle })}</p>
       )}
+      {apps.length && !visibleCount(apps) ? (
+        <div className="admin-fade mx-2 my-1 flex items-start gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-xs leading-snug text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="mt-px size-3.5 shrink-0" />
+          {t('admin.guide.osOff', { os: osTitle })}
+        </div>
+      ) : null}
       <div className="px-2 pb-2.5 pt-1">
         <button
           ref={addRef}

@@ -1,4 +1,4 @@
-import { ChevronDown, CircleHelp, Copy, ExternalLink, Plus } from 'lucide-react'
+import { ChevronDown, CircleHelp, Copy, ExternalLink, EyeOff, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
@@ -6,6 +6,7 @@ import { GuideMarkdown, GuideStepLine } from '@/features/connections/guide/Guide
 import { AppTile, PlatformIcon, platformLabel } from '@/features/connections/guide/glyphs'
 import { guideText } from '@/features/connections/guide/guideText'
 import type { AppGuide, GuideStep } from '@/features/connections/guide/types'
+import { isOff } from '@/features/connections/guide/visibility'
 
 import { textAny, type EditLang } from './guideModel'
 
@@ -92,6 +93,7 @@ function PhoneBody({
   helpOpen: boolean
   onStep: (s: PreviewStep) => void
 }) {
+  const { t } = useTranslation()
   const text = guideText[lang]
   const total = app.connectAndUseStep ? 3 : 2
   const cur = (Math.min(step, total - 1) as PreviewStep)
@@ -104,6 +106,12 @@ function PhoneBody({
   return (
     <>
       <div className="mb-3 mt-1 text-[19px] font-bold">{text.pageTitle}</div>
+      {isOff(app) ? (
+        <div className="admin-fade mb-3 flex items-start gap-2 rounded-xl bg-secondary px-3 py-2 text-xs leading-snug text-muted-foreground">
+          <EyeOff className="mt-px size-3.5 shrink-0" />
+          {t('admin.guide.previewOff')}
+        </div>
+      ) : null}
       <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 text-[13px]">
         <span className="grid size-[26px] place-items-center rounded-full bg-primary/15 text-primary">
           <PlatformIcon platform={os} size={14} />
@@ -121,6 +129,7 @@ function PhoneBody({
             className={cn(
               'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border py-1 pl-1 pr-2.5 text-[12.5px] font-semibold transition-colors duration-300',
               a === app ? 'border-primary/60 bg-primary/10' : 'border-border bg-card',
+              isOff(a) && 'border-dashed opacity-60',
             )}
           >
             <AppTile app={a} className="size-6 text-[9px]" />
