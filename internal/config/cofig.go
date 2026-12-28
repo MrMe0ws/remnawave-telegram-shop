@@ -1336,7 +1336,7 @@ func InitConfig() {
 		case err == nil && id > 0:
 			conf.anoreShopID = id
 		case envBool("ANORE_ENABLED"):
-			log.Panicf("ANORE_SHOP_ID must be a positive integer, got %q", raw)
+			log.Panic("ANORE_SHOP_ID must be a positive integer")
 		default:
 			slog.Error("ANORE_SHOP_ID must be a positive integer, value ignored", "value", raw)
 		}
