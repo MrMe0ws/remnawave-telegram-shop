@@ -77,7 +77,7 @@ cd "$REPO_ROOT"
 # Движок мигратора запускается в контейнере в docker-сети бота: там сразу видны
 # БД бота (db:5432), панель Remnawave и временный Postgres. Go на сервере не нужен.
 NETWORK="${MEOWS_NETWORK:-remnawave-network}"
-GO_IMAGE="${MEOWS_GO_IMAGE:-golang:1.27.4-alpine}"
+GO_IMAGE="${MEOWS_GO_IMAGE:-golang:1.27.5-alpine}"
 TEMP_PG_NAME="${MEOWS_BEDOLAGA_PG_NAME:-meows-bedolaga-restore}"
 TEMP_PG_PASS="${MEOWS_BEDOLAGA_PG_PASS:-migrator}"
 TEMP_PG_DB="${MEOWS_BEDOLAGA_PG_DB:-bedolaga_restore}"
