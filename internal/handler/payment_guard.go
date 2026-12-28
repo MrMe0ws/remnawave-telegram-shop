@@ -34,6 +34,8 @@ func (h Handler) invoiceTypeAllowed(ctx context.Context, customer *database.Cust
 		return config.IsHeleketEnabled()
 	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
 		return cispayInvoiceEnabled(t)
+	case database.InvoiceTypeAnore, database.InvoiceTypeAnoreSBP, database.InvoiceTypeAnoreCard, database.InvoiceTypeAnoreCrypto:
+		return anoreInvoiceEnabled(t)
 	case database.InvoiceTypeTelegram:
 		if !config.IsTelegramStarsEnabled() {
 			return false

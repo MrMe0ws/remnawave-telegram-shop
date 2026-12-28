@@ -132,6 +132,18 @@
   "cispay_crypto_button": {
     "text": "₿ Crypto - cisPay"
   },
+  "anore_button": {
+    "text": "💳 Anore"
+  },
+  "anore_sbp_button": {
+    "text": "💳 SBP - Anore"
+  },
+  "anore_card_button": {
+    "text": "💳 Card - Anore"
+  },
+  "anore_crypto_button": {
+    "text": "₿ Crypto - Anore"
+  },
   "heleket_button": {
     "text": "₿ Other crypto"
   },
@@ -302,6 +314,9 @@
   "purchase_history_method_cispay_sbp": "SBP",
   "purchase_history_method_cispay_card": "Card",
   "purchase_history_method_cispay_crypto": "Crypto",
+  "purchase_history_method_anore_sbp": "SBP",
+  "purchase_history_method_anore_card": "Card",
+  "purchase_history_method_anore_crypto": "Crypto",
   "purchase_history_method_heleket": "Other crypto",
   "purchase_history_method_stars": "Telegram Stars",
   "purchase_history_method_crypto": "Crypto",

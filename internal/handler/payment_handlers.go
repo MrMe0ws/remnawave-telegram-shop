@@ -14,10 +14,11 @@ import (
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 
+	"remnawave-tg-shop-bot/internal/anore"
+	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/config"
 	"remnawave-tg-shop-bot/internal/database"
 	"remnawave-tg-shop-bot/internal/loyalty"
-	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/payment"
 	"remnawave-tg-shop-bot/internal/platega"
 	"remnawave-tg-shop-bot/internal/remnawave"
@@ -621,12 +622,24 @@ func cispayInvoiceEnabled(it database.InvoiceType) bool {
 	return cispay.MethodEnabled(it, config.CispayMethodEnabled)
 }
 
+func anoreInvoiceEnabled(it database.InvoiceType) bool {
+	return anore.MethodEnabled(it, config.AnoreMethodEnabled)
+}
+
 // cispayButtonKeys — ключи переводов кнопок cisPay по id способа.
 var cispayButtonKeys = map[string]string{
 	"all":    "cispay_button",
 	"sbp":    "cispay_sbp_button",
 	"card":   "cispay_card_button",
 	"crypto": "cispay_crypto_button",
+}
+
+// anoreButtonKeys — ключи переводов кнопок Anore по id способа.
+var anoreButtonKeys = map[string]string{
+	"all":    "anore_button",
+	"sbp":    "anore_sbp_button",
+	"card":   "anore_card_button",
+	"crypto": "anore_crypto_button",
 }
 
 // cispayButtons — кнопки включённых способов cisPay в порядке настройки.
@@ -647,6 +660,26 @@ func (h Handler) cispayButtons(langCode string, amountRub int, callback func(dat
 		}
 		rows = append(rows, []models.InlineKeyboardButton{
 			h.translation.WithButton(langCode, cispayButtonKeys[id], models.InlineKeyboardButton{
+				CallbackData: callback(it),
+			}),
+		})
+	}
+	return rows
+}
+
+// anoreButtons — кнопки включённых способов Anore в порядке настройки.
+func (h Handler) anoreButtons(langCode string, callback func(database.InvoiceType) string) [][]models.InlineKeyboardButton {
+	if !config.IsAnoreEnabled() {
+		return nil
+	}
+	var rows [][]models.InlineKeyboardButton
+	for _, id := range config.AnorePaymentMethods() {
+		it, ok := anore.InvoiceTypeForMethod(id)
+		if !ok {
+			continue
+		}
+		rows = append(rows, []models.InlineKeyboardButton{
+			h.translation.WithButton(langCode, anoreButtonKeys[id], models.InlineKeyboardButton{
 				CallbackData: callback(it),
 			}),
 		})
@@ -690,6 +723,9 @@ func (h Handler) appendPlategaPaymentRows(keyboard [][]models.InlineKeyboardButt
 	keyboard = append(keyboard, h.cispayButtons(langCode, cardAmount, func(it database.InvoiceType) string {
 		return paymentCallbackQuery(tidStr, month, string(it), amount, extraCount)
 	})...)
+	keyboard = append(keyboard, h.anoreButtons(langCode, func(it database.InvoiceType) string {
+		return paymentCallbackQuery(tidStr, month, string(it), amount, extraCount)
+	})...)
 	if config.IsHeleketEnabled() {
 		keyboard = append(keyboard, []models.InlineKeyboardButton{
 			h.translation.WithButton(langCode, "heleket_button", models.InlineKeyboardButton{
@@ -705,6 +741,9 @@ func (h Handler) appendPlategaAddDevicePaymentRows(keyboard [][]models.InlineKey
 		return fmt.Sprintf("%s?target=%d&invoiceType=%s", CallbackAddDevicePayment, target, it)
 	})...)
 	keyboard = append(keyboard, h.cispayButtons(langCode, cardAmount, func(it database.InvoiceType) string {
+		return fmt.Sprintf("%s?target=%d&invoiceType=%s", CallbackAddDevicePayment, target, it)
+	})...)
+	keyboard = append(keyboard, h.anoreButtons(langCode, func(it database.InvoiceType) string {
 		return fmt.Sprintf("%s?target=%d&invoiceType=%s", CallbackAddDevicePayment, target, it)
 	})...)
 	if config.IsHeleketEnabled() {

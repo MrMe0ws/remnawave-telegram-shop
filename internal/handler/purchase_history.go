@@ -203,6 +203,14 @@ func purchaseInvoiceLabel(langCode string, invoiceType database.InvoiceType) str
 		return tm.GetText(langCode, "purchase_history_method_cispay_card")
 	case database.InvoiceTypeCispayCrypto:
 		return tm.GetText(langCode, "purchase_history_method_cispay_crypto")
+	case database.InvoiceTypeAnore:
+		return "Anore"
+	case database.InvoiceTypeAnoreSBP:
+		return tm.GetText(langCode, "purchase_history_method_anore_sbp")
+	case database.InvoiceTypeAnoreCard:
+		return tm.GetText(langCode, "purchase_history_method_anore_card")
+	case database.InvoiceTypeAnoreCrypto:
+		return tm.GetText(langCode, "purchase_history_method_anore_crypto")
 	case database.InvoiceTypeHeleket:
 		return tm.GetText(langCode, "purchase_history_method_heleket")
 	default:

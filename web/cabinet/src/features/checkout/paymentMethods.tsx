@@ -66,6 +66,20 @@ export function cispayMethodsFrom(raw: string[] | undefined): CispayMethodId[] {
   return list.length > 0 ? list : ['all']
 }
 
+/** Способы Anore — синхрон с config.AnorePaymentMethodIDs; «all» — общая форма Anore. */
+export const ANORE_METHOD_IDS = ['all', 'sbp', 'card', 'crypto'] as const
+export type AnoreMethodId = (typeof ANORE_METHOD_IDS)[number]
+
+export function isAnoreMethodId(v: string): v is AnoreMethodId {
+  return (ANORE_METHOD_IDS as readonly string[]).includes(v)
+}
+
+/** Кнопки Anore из bootstrap; без поля (старый бэкенд) — одна общая форма. */
+export function anoreMethodsFrom(raw: string[] | undefined): AnoreMethodId[] {
+  const list = (raw ?? []).filter(isAnoreMethodId)
+  return list.length > 0 ? list : ['all']
+}
+
 /**
  * Минимальная сумма для карты cisPay, ₽. Синхрон с cispay.MinCardAmountRub
  * (internal/cispay/provider.go): дешевле кнопка «Карта» не показывается, а сервер
@@ -82,6 +96,11 @@ export function isMethodAvailableForAmount(id: CheckoutMethodId, amountRub: numb
 /** id кнопки кабинета для способа cisPay: «cispay» или «cispay_sbp»… */
 export function cispayCheckoutId(id: CispayMethodId): CheckoutMethodId {
   return id === 'all' ? 'cispay' : `cispay_${id}`
+}
+
+/** id кнопки кабинета для способа Anore: «anore» или «anore_sbp»… */
+export function anoreCheckoutId(id: AnoreMethodId): CheckoutMethodId {
+  return id === 'all' ? 'anore' : `anore_${id}`
 }
 
 const YOOKASSA_PREFIX = 'yookassa:'
@@ -113,6 +132,7 @@ export function availableCheckoutMethods(
   yookassaMethods: YookassaMethodId[],
   plategaMethods: PlategaMethodId[] = ['all'],
   cispayMethods: CispayMethodId[] = ['all'],
+  anoreMethods: AnoreMethodId[] = ['all'],
 ): CheckoutMethodId[] {
   const out: CheckoutMethodId[] = []
   for (const p of PROVIDER_ORDER) {
@@ -130,6 +150,13 @@ export function availableCheckoutMethods(
       if (p !== 'cispay') continue
       for (const m of cispayMethods) {
         const id = cispayCheckoutId(m)
+        if (providerEnabled[id as Provider]) out.push(id)
+      }
+    } else if (p.startsWith('anore')) {
+      // Кнопки Anore — тоже одним куском, в порядке настройки.
+      if (p !== 'anore') continue
+      for (const m of anoreMethods) {
+        const id = anoreCheckoutId(m)
         if (providerEnabled[id as Provider]) out.push(id)
       }
     } else if (providerEnabled[p]) {
@@ -194,6 +221,9 @@ const plategaAllIcon = (
 
 /** Общая форма cisPay — те же прямые способы: СБП, карты, крипта. */
 const cispayAllIcon = plategaAllIcon
+
+/** Общая форма Anore — те же прямые способы: СБП, карты, крипта. */
+const anoreAllIcon = plategaAllIcon
 
 /** Id кнопки, под которым её название хранится в payment_method_labels. */
 function labelKey(id: CheckoutMethodId): CheckoutMethodId {
@@ -282,6 +312,14 @@ export function checkoutMethodMeta(id: CheckoutMethodId, t: (k: string) => strin
       return { label: t('checkout.cispayCard'), provider: t('checkout.providerHintCispay'), icon: <CreditCard size={18} className="text-primary" /> }
     case 'cispay_crypto':
       return { label: t('checkout.cispayCrypto'), provider: t('checkout.providerHintCispay'), icon: <BitcoinBrandIcon className={BRAND_FILL} /> }
+    case 'anore':
+      return { label: t('checkout.anoreAll'), provider: t('checkout.providerHintAnore'), icon: anoreAllIcon }
+    case 'anore_sbp':
+      return { label: t('checkout.anoreSbp'), provider: t('checkout.providerHintAnore'), icon: <SbpBrandIcon className="h-[18px] w-[18px]" /> }
+    case 'anore_card':
+      return { label: t('checkout.anoreCard'), provider: t('checkout.providerHintAnore'), icon: <CreditCard size={18} className="text-primary" /> }
+    case 'anore_crypto':
+      return { label: t('checkout.anoreCrypto'), provider: t('checkout.providerHintAnore'), icon: <BitcoinBrandIcon className={BRAND_FILL} /> }
     default:
       return { label: id, provider: '', icon: <CreditCard size={18} className="text-primary" /> }
   }
@@ -296,28 +334,35 @@ export type InitialMethodSource = 'last' | 'default' | null
  * Сначала подставляется способ прошлой оплаты, для тех, кто ещё не платил, —
  * способ по умолчанию от админа (CABINET_CHECKOUT_DEFAULT_METHOD). Если нет ни
  * того ни другого — ничего не выбрано, как было раньше.
+ *
+ * guest — страница оплаты по ссылке: сессии нет, прошлый способ не спрашиваем, а
+ * Stars не предлагаем (их списывает бот с аккаунта в Telegram). Сумма там
+ * известна сразу, поэтому передаётся аргументом, а не через setAmountRub.
  */
-export function useCheckoutMethod() {
+export function useCheckoutMethod({ guest = false, amountRub: fixedAmountRub }: { guest?: boolean; amountRub?: number } = {}) {
   const providerEnabled = useProviderEnabled()
   const { data: bootstrap } = useAuthBootstrap()
   const yookassaMethods = yookassaMethodsFrom(bootstrap?.yookassa_methods)
   const plategaMethods = plategaMethodsFrom(bootstrap?.platega_methods)
   const cispayMethods = cispayMethodsFrom(bootstrap?.cispay_methods)
+  const anoreMethods = anoreMethodsFrom(bootstrap?.anore_methods)
   // Итоговая сумма в ₽, когда страница её знает (не Stars): по ней скрываются способы с минимумом.
-  const [amountRub, setAmountRub] = useState<number | null>(null)
+  const [pageAmountRub, setAmountRub] = useState<number | null>(null)
+  const amountRub = fixedAmountRub ?? pageAmountRub
   const methods = useMemo(
     () =>
-      availableCheckoutMethods(providerEnabled, yookassaMethods, plategaMethods, cispayMethods).filter((id) =>
-        isMethodAvailableForAmount(id, amountRub),
+      availableCheckoutMethods(providerEnabled, yookassaMethods, plategaMethods, cispayMethods, anoreMethods).filter(
+        (id) => isMethodAvailableForAmount(id, amountRub) && !(guest && id === 'telegram'),
       ),
     // providerEnabled — новый объект на каждый рендер; сравниваем по значениям.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [JSON.stringify(providerEnabled), yookassaMethods.join(','), plategaMethods.join(','), cispayMethods.join(','), amountRub],
+    [JSON.stringify(providerEnabled), yookassaMethods.join(','), plategaMethods.join(','), cispayMethods.join(','), anoreMethods.join(','), amountRub, guest],
   )
 
   const lastQuery = useQuery({
     queryKey: ['paymentLastMethod'],
     queryFn: () => api.paymentLastMethod(),
+    enabled: !guest,
     staleTime: 60_000,
     retry: false,
   })
@@ -325,12 +370,12 @@ export function useCheckoutMethod() {
   const [picked, setPicked] = useState<CheckoutMethodId | null>(null)
 
   const initial = useMemo((): { id: CheckoutMethodId | null; source: InitialMethodSource } => {
-    const last = matchAvailableMethod(lastQuery.data?.method, methods)
+    const last = guest ? null : matchAvailableMethod(lastQuery.data?.method, methods)
     if (last) return { id: last, source: 'last' }
     const def = matchAvailableMethod(bootstrap?.checkout_default_method, methods)
     if (def) return { id: def, source: 'default' }
     return { id: null, source: null }
-  }, [lastQuery.data?.method, bootstrap?.checkout_default_method, methods])
+  }, [guest, lastQuery.data?.method, bootstrap?.checkout_default_method, methods])
 
   const candidate = picked ?? initial.id
   const method = candidate && methods.includes(candidate) ? candidate : null

@@ -106,6 +106,8 @@ func TestParseCheckoutDefaultMethod(t *testing.T) {
 		"heleket":       "heleket",
 		"cispay_sbp":    "cispay_sbp",
 		"cispay_crypto": "cispay_crypto",
+		"anore":         "anore",
+		"anore_card":    "anore_card",
 	}
 	for in, want := range ok {
 		got, err := ParseCheckoutDefaultMethod(in)
@@ -117,7 +119,7 @@ func TestParseCheckoutDefaultMethod(t *testing.T) {
 			t.Errorf("%q: got %q, want %q", in, got, want)
 		}
 	}
-	for _, in := range []string{"yookassa", "yookassa:card", "tribute", "platega_unknown", "cispay_unknown"} {
+	for _, in := range []string{"yookassa", "yookassa:card", "tribute", "platega_unknown", "cispay_unknown", "anore_unknown"} {
 		if _, err := ParseCheckoutDefaultMethod(in); err == nil {
 			t.Errorf("%q accepted", in)
 		}
@@ -179,6 +181,45 @@ func TestParseMoynalogReceiptForCispay(t *testing.T) {
 		t.Errorf("explicit: cispay=%v platega=%v yookasa=%v", conf.moynalogReceiptCispay, conf.moynalogReceiptPlatega, conf.moynalogReceiptYookasa)
 	}
 	if got := moynalogReceiptForCurrent(); got != "yookassa,cispay" {
+		t.Errorf("current = %q", got)
+	}
+}
+
+func TestParseAnorePaymentMethods(t *testing.T) {
+	ok := map[string][]string{
+		"":                   {"all"},
+		" , ":                {"all"},
+		"sbp":                {"sbp"},
+		" ALL , sbp ,crypto": {"all", "sbp", "crypto"},
+		"card,sbp":           {"card", "sbp"},
+	}
+	for in, want := range ok {
+		got, err := ParseAnorePaymentMethods(in)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: got %v, %v; want %v", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"sbp,sbp", "cards", "acquiring", "worldwide"} {
+		if _, err := ParseAnorePaymentMethods(in); err == nil {
+			t.Errorf("%q accepted", in)
+		}
+	}
+}
+
+func TestParseMoynalogReceiptForAnore(t *testing.T) {
+	saved := conf
+	t.Cleanup(func() { conf = saved })
+
+	// Переменная не задана: Anore по умолчанию не включается.
+	parseMoynalogReceiptFor("", false)
+	if conf.moynalogReceiptAnore || !conf.moynalogReceiptPlatega || !conf.moynalogReceiptYookasa {
+		t.Errorf("default: anore=%v platega=%v yookasa=%v", conf.moynalogReceiptAnore, conf.moynalogReceiptPlatega, conf.moynalogReceiptYookasa)
+	}
+	parseMoynalogReceiptFor("yookassa, ANORE", true)
+	if !conf.moynalogReceiptAnore || !conf.moynalogReceiptYookasa || conf.moynalogReceiptPlatega {
+		t.Errorf("explicit: anore=%v platega=%v yookasa=%v", conf.moynalogReceiptAnore, conf.moynalogReceiptPlatega, conf.moynalogReceiptYookasa)
+	}
+	if got := moynalogReceiptForCurrent(); got != "yookassa,anore" {
 		t.Errorf("current = %q", got)
 	}
 }

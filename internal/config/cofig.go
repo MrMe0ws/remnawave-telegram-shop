@@ -34,6 +34,9 @@ type config struct {
 	isHeleketEnabled                                                             bool
 	cispayShopID, cispayAPIKey, cispayWebhookURL, cispayOrderPrefix              string
 	isCispayEnabled, cispayAcceptSandbox                                         bool
+	anoreAPIKey, anoreWebhookURL, anoreWebhookSecret, anoreOrderPrefix           string
+	anoreShopID                                                                  int64
+	isAnoreEnabled, anoreAcceptTest                                              bool
 	moynalogURL, moynalogUsername, moynalogPassword                              string
 	moynalogProxyURL                                                             string
 	moynalogRetryCron                                                            string
@@ -61,6 +64,7 @@ type config struct {
 	isMoynalogEnabled                                                            bool
 	moynalogReceiptYookasa, moynalogReceiptPlatega, moynalogReceiptCrypto        bool // MOYNALOG_RECEIPT_FOR
 	moynalogReceiptCispay                                                        bool // MOYNALOG_RECEIPT_FOR, токен cispay
+	moynalogReceiptAnore                                                         bool // MOYNALOG_RECEIPT_FOR, токен anore
 	adminTelegramId                                                              int64
 	adminTelegramIds                                                             []int64
 	forwardUserMessagesToAdmin                                                   bool
@@ -242,6 +246,46 @@ func CispayAcceptSandbox() bool {
 // IsCispayEnabled — включена ли cisPay.
 func IsCispayEnabled() bool {
 	return conf.isCispayEnabled
+}
+
+// AnoreAPIKey — ключ API Anore (an_live_… / an_test_…).
+func AnoreAPIKey() string {
+	return conf.anoreAPIKey
+}
+
+// AnoreIsTestKey — ключ тестового режима: оплата по нему не переводит деньги.
+func AnoreIsTestKey() bool {
+	return strings.HasPrefix(conf.anoreAPIKey, "an_test_")
+}
+
+// AnoreShopID — id кассы Anore; 0 — ключ уже привязан к кассе.
+func AnoreShopID() int64 {
+	return conf.anoreShopID
+}
+
+// GetAnoreWebHookURL — путь для mux (как у Platega); пусто = только поллинг Anore.
+func GetAnoreWebHookURL() string {
+	return conf.anoreWebhookURL
+}
+
+// AnoreWebhookSecret — секрет вебхука кассы: им, а не ключом API, подписано тело.
+func AnoreWebhookSecret() string {
+	return conf.anoreWebhookSecret
+}
+
+// AnoreOrderPrefix — префикс orderId счетов Anore: стенд и прод могут ходить в одну кассу.
+func AnoreOrderPrefix() string {
+	return conf.anoreOrderPrefix
+}
+
+// AnoreAcceptTest — выставлять ли счета и зачислять ли оплату по тестовому ключу (только env).
+func AnoreAcceptTest() bool {
+	return conf.anoreAcceptTest
+}
+
+// IsAnoreEnabled — включена ли Anore.
+func IsAnoreEnabled() bool {
+	return conf.isAnoreEnabled
 }
 
 func HeleketMerchantID() string {
@@ -779,6 +823,11 @@ func CispayHasCredentials() bool {
 	return credentialsSet(conf.cispayShopID, conf.cispayAPIKey)
 }
 
+// AnoreHasCredentials — задан ли ключ Anore в .env.
+func AnoreHasCredentials() bool {
+	return credentialsSet(conf.anoreAPIKey)
+}
+
 // HeleketHasCredentials — заданы ли реквизиты Heleket в .env.
 func HeleketHasCredentials() bool {
 	return credentialsSet(conf.heleketMerchantID, conf.heleketAPIKey)
@@ -890,6 +939,11 @@ func MoynalogReceiptForPlatega() bool {
 // MoynalogReceiptForCispay — отправлять доход после оплаты любым методом cisPay.
 func MoynalogReceiptForCispay() bool {
 	return conf.moynalogReceiptCispay
+}
+
+// MoynalogReceiptForAnore — отправлять доход после оплаты любым методом Anore.
+func MoynalogReceiptForAnore() bool {
+	return conf.moynalogReceiptAnore
 }
 
 // MoynalogReceiptForCrypto — отправлять доход после оплаты CryptoPay (сумма в purchase в RUB).
@@ -1016,13 +1070,14 @@ func envBoolDefault(key string, def bool) bool {
 // parseMoynalogReceiptFor задаёт, для каких способов оплаты вызывать API «Мой налог» после успешной оплаты.
 // hasKey=false: переменная MOYNALOG_RECEIPT_FOR не задана — как раньше: ЮKassa и Platega.
 // hasKey=true и пустая строка: явно отключить отправку доходов по всем методам.
-// Иначе: список через запятую (регистр не важен): yookassa, platega, cispay, crypto.
-// cisPay по умолчанию (переменная не задана) не включается.
+// Иначе: список через запятую (регистр не важен): yookassa, platega, cispay, anore, crypto.
+// cisPay и Anore по умолчанию (переменная не задана) не включаются.
 func parseMoynalogReceiptFor(raw string, hasKey bool) {
 	conf.moynalogReceiptYookasa = false
 	conf.moynalogReceiptPlatega = false
 	conf.moynalogReceiptCrypto = false
 	conf.moynalogReceiptCispay = false
+	conf.moynalogReceiptAnore = false
 	if !hasKey {
 		conf.moynalogReceiptYookasa = true
 		conf.moynalogReceiptPlatega = true
@@ -1046,6 +1101,8 @@ func parseMoynalogReceiptFor(raw string, hasKey bool) {
 			conf.moynalogReceiptPlatega = true
 		case "cispay", "csp":
 			conf.moynalogReceiptCispay = true
+		case "anore", "anr":
+			conf.moynalogReceiptAnore = true
 		case "crypto", "cryptopay", "cryptobot":
 			conf.moynalogReceiptCrypto = true
 		default:
@@ -1269,6 +1326,31 @@ func InitConfig() {
 		}
 		warnIfPlaceholders("cispay", conf.cispayShopID, conf.cispayAPIKey)
 		conf.isCispayEnabled = true
+	}
+
+	conf.anoreAPIKey = strings.TrimSpace(os.Getenv("ANORE_API_KEY"))
+	conf.anoreShopID = 0
+	if raw := strings.TrimSpace(os.Getenv("ANORE_SHOP_ID")); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		switch {
+		case err == nil && id > 0:
+			conf.anoreShopID = id
+		case envBool("ANORE_ENABLED"):
+			log.Panicf("ANORE_SHOP_ID must be a positive integer, got %q", raw)
+		default:
+			slog.Error("ANORE_SHOP_ID must be a positive integer, value ignored", "value", raw)
+		}
+	}
+	conf.anoreWebhookURL = strings.TrimSpace(os.Getenv("ANORE_WEBHOOK_URL"))
+	conf.anoreWebhookSecret = strings.TrimSpace(os.Getenv("ANORE_WEBHOOK_SECRET"))
+	conf.anoreOrderPrefix = strings.TrimSpace(envStringDefault("ANORE_ORDER_PREFIX", "shop"))
+	conf.anoreAcceptTest = envBool("ANORE_ACCEPT_TEST")
+	if envBool("ANORE_ENABLED") {
+		if !credentialsPresent(conf.anoreAPIKey) {
+			log.Panicf("ANORE_ENABLED=true requires ANORE_API_KEY")
+		}
+		warnIfPlaceholders("anore", conf.anoreAPIKey)
+		conf.isAnoreEnabled = true
 	}
 
 	conf.heleketMerchantID = strings.TrimSpace(os.Getenv("HELEKET_MERCHANT_ID"))

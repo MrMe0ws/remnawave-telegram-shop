@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"remnawave-tg-shop-bot/internal/adminalert"
 	"remnawave-tg-shop-bot/internal/adminevents"
+	"remnawave-tg-shop-bot/internal/anore"
 	"remnawave-tg-shop-bot/internal/broadcast"
 	cabcfg "remnawave-tg-shop-bot/internal/cabinet/config"
 	cabinethttp "remnawave-tg-shop-bot/internal/cabinet/http"
@@ -22,6 +23,7 @@ import (
 	"remnawave-tg-shop-bot/internal/cabinetnotify"
 	"remnawave-tg-shop-bot/internal/cache"
 	"remnawave-tg-shop-bot/internal/channelgate"
+	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/config"
 	"remnawave-tg-shop-bot/internal/cryptopay"
 	"remnawave-tg-shop-bot/internal/database"
@@ -31,7 +33,6 @@ import (
 	"remnawave-tg-shop-bot/internal/nodecert"
 	"remnawave-tg-shop-bot/internal/notification"
 	"remnawave-tg-shop-bot/internal/payment"
-	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/platega"
 	"remnawave-tg-shop-bot/internal/promo"
 	"remnawave-tg-shop-bot/internal/receipt"
@@ -174,6 +175,7 @@ func main() {
 	yookasaClient := yookasa.NewClient(config.YookasaUrl(), config.YookasaShopId(), config.YookasaSecretKey())     // YooKassa платежи
 	plategaClient := platega.NewClient(config.PlategaMerchantID(), config.PlategaSecret())
 	cispayClient := cispay.NewClient(config.CispayShopID(), config.CispayAPIKey())
+	anoreClient := anore.NewClient(config.AnoreAPIKey(), config.AnoreShopID())
 
 	// Heleket сам не помнит адрес колбэка — он уходит в каждом счёте, поэтому
 	// путь для mux и url_callback разбираем из одной переменной.
@@ -244,14 +246,20 @@ func main() {
 	trafficService := trafficquota.New(trafficRepository, customerRepository, tariffRepository, remnawaveClient, trafficquota.NewTelegramNotifier(b, tm))
 	paymentService.SetTrafficSplit(trafficRepository, trafficService)
 	paymentService.SetCispayClient(cispayClient)
+	paymentService.SetAnoreClient(anoreClient)
 
 	// Один Reconciler на вебхук и на поллинг: решение «зачесть / отменить /
 	// позвать админа» принимается в одном месте.
 	heleketReconciler := heleket.NewReconciler(heleketClient, purchaseRepository, paymentService, paymentService, paymentService)
 
+	anoreReconciler := anore.NewReconciler(purchaseRepository, paymentService, anoreClient, config.AnoreOrderPrefix(), config.AnoreAcceptTest())
+	if config.IsAnoreEnabled() && anoreClient.IsTestKey() {
+		slog.Warn("anore: test API key is used, payments do not transfer money", "accept_test", config.AnoreAcceptTest())
+	}
+
 	// Настройка cron-задачи для проверки статуса счетов (каждые 5 секунд)
 	// CryptoPay; YooKassa, Platega и cisPay — поллинг только если не задан соответствующий WEBHOOK_URL.
-	cronScheduler := setupInvoiceChecker(purchaseRepository, cryptoPayClient, paymentService, yookasaClient, plategaClient, cispayClient, heleketReconciler)
+	cronScheduler := setupInvoiceChecker(purchaseRepository, cryptoPayClient, paymentService, yookasaClient, plategaClient, cispayClient, heleketReconciler, anoreReconciler)
 	var schedulers []*cron.Cron
 	if cronScheduler != nil {
 		cronScheduler.Start()
@@ -966,6 +974,11 @@ func main() {
 		mux.Handle(heleketWebhookPath, heleket.NewWebhookHandler(heleketReconciler, config.HeleketAPIKey()))
 		slog.Info("heleket webhook mounted", "path", heleketWebhookPath, "url_callback", heleketCallbackURL)
 	}
+	if anoreWebhookActive() {
+		mux.Handle(config.GetAnoreWebHookURL(), anore.NewWebhookHandler(anoreReconciler, config.AnoreWebhookSecret()))
+	} else if config.AnoreHasCredentials() && config.GetAnoreWebHookURL() != "" {
+		slog.Warn("anore: webhook is off, polling is used; need ANORE_WEBHOOK_URL as a path starting with / and ANORE_WEBHOOK_SECRET")
+	}
 	if path := config.GetRemnawaveWebhookPath(); path != "" && config.GetRemnawaveWebhookSecret() != "" {
 		mux.Handle(path, remnawavewebhook.NewHandler(config.GetRemnawaveWebhookSecret(), customerRepository, b, tm))
 		slog.Info("remnawave webhook mounted", "path", path)
@@ -1394,6 +1407,11 @@ func logProcessPurchaseError(msg string, err error, args ...any) {
 	slog.Error(msg, append(args, "error", err)...)
 }
 
+// anoreWebhookActive — принимаем ли вебхуки Anore: нужны и путь (с «/» в начале), и секрет подписи.
+func anoreWebhookActive() bool {
+	return config.AnoreHasCredentials() && strings.HasPrefix(config.GetAnoreWebHookURL(), "/") && config.AnoreWebhookSecret() != ""
+}
+
 // Проверяет оплаченные счета в CryptoPay и YooKassa каждые 5 секунд
 // Если счет оплачен, обрабатывает покупку и активирует подписку
 func setupInvoiceChecker(
@@ -1404,6 +1422,7 @@ func setupInvoiceChecker(
 	plategaClient *platega.Client,
 	cispayClient *cispay.Client,
 	heleketReconciler *heleket.Reconciler,
+	anoreReconciler *anore.Reconciler,
 ) *cron.Cron {
 	// Задачи регистрируем по наличию реквизитов, а включённость проверяем внутри
 	// самой задачи. Способы оплаты переключаются из админки без рестарта: если
@@ -1415,7 +1434,8 @@ func setupInvoiceChecker(
 	// Heleket опрашиваем всегда, даже когда вебхук настроен: крипта необратима,
 	// и пропущенный колбэк означал бы, что человек заплатил и ничего не получил.
 	heleketPoll := config.HeleketHasCredentials() && heleketReconciler != nil
-	if !config.CryptoPayHasCredentials() && !yookPoll && !plategaPoll && !cispayPoll && !heleketPoll {
+	anorePoll := config.AnoreHasCredentials() && anoreReconciler != nil
+	if !config.CryptoPayHasCredentials() && !yookPoll && !plategaPoll && !cispayPoll && !heleketPoll && !anorePoll {
 		return nil
 	}
 	c := newCron(cron.WithSeconds()) // Включаем поддержку секунд в расписании
@@ -1468,6 +1488,22 @@ func setupInvoiceChecker(
 			checkCispayInvoice(ctx, purchaseRepository, cispayClient, paymentService)
 		}))
 		if err != nil {
+			panic(err)
+		}
+	}
+
+	if anorePoll {
+		// С вебхуком поллинг — страховка, поэтому раз в минуту. Тумблер Anore здесь
+		// намеренно не проверяем: выключение прекращает выдачу новых счетов, но уже
+		// выставленные могут оплатить.
+		schedule := "*/5 * * * * *"
+		if anoreWebhookActive() {
+			schedule = "0 * * * * *"
+		}
+		if _, err := c.AddJob(schedule, invoicePollJob(anoreReconciler.PollPending)); err != nil {
+			panic(err)
+		}
+		if _, err := c.AddJob("30 */30 * * * *", invoicePollJob(anoreReconciler.PollStale)); err != nil {
 			panic(err)
 		}
 	}

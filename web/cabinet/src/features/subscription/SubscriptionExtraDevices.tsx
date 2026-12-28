@@ -29,6 +29,10 @@ type Provider =
   | 'cispay_sbp'
   | 'cispay_card'
   | 'cispay_crypto'
+  | 'anore'
+  | 'anore_sbp'
+  | 'anore_card'
+  | 'anore_crypto'
   | 'heleket'
 
 function hwidSubpanelGridCls(open: boolean) {
@@ -51,6 +55,10 @@ const HWID_PROVIDER_ORDER: Provider[] = [
   'cispay_sbp',
   'cispay_card',
   'cispay_crypto',
+  'anore',
+  'anore_sbp',
+  'anore_card',
+  'anore_crypto',
   'cryptopay',
   'telegram',
   'heleket',
@@ -153,6 +161,10 @@ export function SubscriptionExtraDevices({ hwid, inactive, onUpdated }: Props) {
     cispay_sbp: bootstrap?.payment_providers?.cispay_sbp ?? false,
     cispay_card: bootstrap?.payment_providers?.cispay_card ?? false,
     cispay_crypto: bootstrap?.payment_providers?.cispay_crypto ?? false,
+    anore: bootstrap?.payment_providers?.anore ?? false,
+    anore_sbp: bootstrap?.payment_providers?.anore_sbp ?? false,
+    anore_card: bootstrap?.payment_providers?.anore_card ?? false,
+    anore_crypto: bootstrap?.payment_providers?.anore_crypto ?? false,
     heleket: bootstrap?.payment_providers?.heleket ?? false,
   }
   const firstHwidProvider = HWID_PROVIDER_ORDER.find((p) => providerEnabled[p]) ?? 'yookassa'
@@ -415,6 +427,25 @@ export function SubscriptionExtraDevices({ hwid, inactive, onUpdated }: Props) {
                       icon={id === 'cispay_crypto' ? <Bitcoin size={14} /> : <CreditCard size={14} />}
                       label={labels[id]}
                       hint={t('checkout.providerHintCispay')}
+                    />
+                  )
+                })}
+                {(['anore', 'anore_sbp', 'anore_card', 'anore_crypto'] as const).map((id) => {
+                  if (!providerEnabled[id]) return null
+                  const labels = {
+                    anore: methodLabel('anore', t('checkout.anoreAll')),
+                    anore_sbp: methodLabel('anore_sbp', t('checkout.anoreSbp')),
+                    anore_card: methodLabel('anore_card', t('checkout.anoreCard')),
+                    anore_crypto: methodLabel('anore_crypto', t('checkout.anoreCrypto')),
+                  }
+                  return (
+                    <HwidProviderPayButton
+                      key={id}
+                      selected={provider === id}
+                      onClick={() => setProvider(id)}
+                      icon={id === 'anore_crypto' ? <Bitcoin size={14} /> : <CreditCard size={14} />}
+                      label={labels[id]}
+                      hint={t('checkout.providerHintAnore')}
                     />
                   )
                 })}

@@ -88,7 +88,7 @@ Squads — [squads.md](./squads.md): `SQUAD_UUIDS`, `EXTERNAL_SQUAD_UUID`, `TRIA
 | `YOOKASA_WEBHOOK_URL` | Путь для вебхука (без домена). Пусто — только поллинг. См. [payments.md](./payments.md) |
 | `YOOKASA_PAYMENT_METHODS` | Кнопки ЮKassa по способам, через запятую в порядке показа: `all` (форма со всеми способами), `sbp`, `bank_card`, `sberbank`, `tinkoff_bank`, `alfa_pay` (Alfa Pay), `yoo_money`. Для всех, кроме `all`, в ЮKassa уходит `payment_method_data`: покупатель сразу попадает на этот способ, но сменить его на форме не сможет. Каждый способ должен быть подключён в кабинете ЮKassa. Пусто — одна кнопка, форма со всеми способами (как раньше). Меняется в админке |
 | `CABINET_CHECKOUT_DEFAULT_METHOD` | Способ, выбранный заранее на странице оплаты кабинета для тех, кто ещё не платил: `yookassa:<способ>` или провайдер (`platega_sbp`, `telegram`, `heleket`…). Кто уже платил, видит свой прошлый способ. Пусто — ничего не выбрано. Меняется в админке |
-| `CABINET_PAYMENT_METHOD_LABELS` | Свои названия кнопок способов оплаты на странице оплаты кабинета: JSON `{"<id кнопки>": "<название>"}`, id как у `CABINET_CHECKOUT_DEFAULT_METHOD` (`yookassa:sbp`, `platega_sbp`, `cispay_card`, `telegram`, `cryptopay`, `heleket`…). Название 1…40 символов; показывается только в русском интерфейсе кабинета, Telegram-бот не затрагивается. Пусто — без переименований. Правится в админке карандашами у способов (Платежи), отдельным полем не показывается |
+| `CABINET_PAYMENT_METHOD_LABELS` | Свои названия кнопок способов оплаты на странице оплаты кабинета: JSON `{"<id кнопки>": "<название>"}`, id как у `CABINET_CHECKOUT_DEFAULT_METHOD` (`yookassa:sbp`, `platega_sbp`, `cispay_card`, `anore_sbp`, `telegram`, `cryptopay`, `heleket`…). Название 1…40 символов; показывается только в русском интерфейсе кабинета, Telegram-бот не затрагивается. Пусто — без переименований. Правится в админке карандашами у способов (Платежи), отдельным полем не показывается |
 | `YOOKASA_PROXY_URL` | Прокси **только** для запросов к API ЮKassa: `http://`, `https://` или `socks5://`, можно с `логин:пароль@`. Пусто — прямое соединение. Нужен, если сеть до `api.yookassa.ru` нестабильна или блокируется. См. [payments.md](./payments.md#прокси-для-юkassa) |
 
 ---
@@ -114,6 +114,21 @@ Squads — [squads.md](./squads.md): `SQUAD_UUIDS`, `EXTERNAL_SQUAD_UUID`, `TRIA
 | `CISPAY_PAYMENT_METHODS` | Кнопки cisPay через запятую: `all` (общая форма), `sbp`, `card`, `crypto`. Пусто — одна общая форма. Карта скрывается при сумме < 50 ₽ |
 | `CISPAY_ORDER_PREFIX` | Префикс `order_id` (`shop` → `shop-42`); у стенда и прода при общем магазине cisPay он разный |
 | `CISPAY_ACCEPT_SANDBOX` | `false` по умолчанию: тестовые платежи Песочницы (`is_sandbox`) не зачисляются. Только `.env` |
+
+---
+
+## Оплата: Anore
+
+| Переменная | Описание |
+|------------|----------|
+| `ANORE_ENABLED` | Вкл; при `true` обязателен `ANORE_API_KEY`. Быстрый вкл/выкл без рестарта — тумблер в админке «Платежи» |
+| `ANORE_API_KEY` | Ключ API из ЛК Anore (`an_live_...`; `an_test_...` — тестовый режим). Только `.env` |
+| `ANORE_SHOP_ID` | Числовой id кассы; нужен, только если ключ выдан на аккаунт, а не на кассу |
+| `ANORE_WEBHOOK_URL` | Только путь для mux (например `/anore-hook`). В кабинете Anore указывается полный URL. Пусто — только поллинг |
+| `ANORE_WEBHOOK_SECRET` | Секрет вебхука кассы (не ключ API): им проверяется подпись. Без него вебхук не подключается |
+| `ANORE_PAYMENT_METHODS` | Кнопки Anore через запятую: `all` (общая форма), `sbp`, `card`, `crypto`. Пусто — одна общая форма |
+| `ANORE_ORDER_PREFIX` | Префикс `orderId` (`shop` → `shop-42`); у стенда и прода при общей кассе он разный. Не менять при неоплаченных счетах |
+| `ANORE_ACCEPT_TEST` | `false` по умолчанию: по тестовому ключу счета не выставляются и не зачисляются. `true` — только для стенда |
 
 ---
 
@@ -183,7 +198,7 @@ Squads — [squads.md](./squads.md): `SQUAD_UUIDS`, `EXTERNAL_SQUAD_UUID`, `TRIA
 | `MOYNALOG_URL` | API (по умолчанию `https://lknpd.nalog.ru/api/v1`) |
 | `MOYNALOG_USERNAME` / `MOYNALOG_PASSWORD` | Логин/пароль |
 | `MOYNALOG_PROXY_URL` | Прокси http/https/socks5. См. [moynalog-proxy.md](./moynalog-proxy.md) |
-| `MOYNALOG_RECEIPT_FOR` | Способы: `yookassa`, `platega`, `cispay`, `crypto`. Не задано = yookassa+platega (cisPay не включается). Пустая строка = никто |
+| `MOYNALOG_RECEIPT_FOR` | Способы: `yookassa`, `platega`, `cispay`, `anore`, `crypto`. Не задано = yookassa+platega (cisPay и Anore не включаются). Пустая строка = никто |
 | `MOYNALOG_RETRY_CRON` | Расписание повторной отправки чеков, которые не ушли (ФНС недоступна, протухла авторизация). По умолчанию `*/10 * * * *`. Только `.env` |
 | `MOYNALOG_RETRY_MAX_AGE_HOURS` | Сколько часов повторять чек, считая от времени **оплаты** (по умолчанию `720`). Потом чек снимается с повторов и приходит уведомление админу — доход вносится вручную |
 

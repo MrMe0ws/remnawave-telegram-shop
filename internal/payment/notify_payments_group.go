@@ -41,6 +41,8 @@ func invoiceTypeTitle(t database.InvoiceType) string {
 		return "Platega"
 	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
 		return "cisPay"
+	case database.InvoiceTypeAnore, database.InvoiceTypeAnoreSBP, database.InvoiceTypeAnoreCard, database.InvoiceTypeAnoreCrypto:
+		return "Anore"
 	case database.InvoiceTypeHeleket:
 		return "Heleket"
 	default:
@@ -111,6 +113,10 @@ func paymentLinkBlock(p *database.Purchase) string {
 	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
 		if p.CispayID != nil && strings.TrimSpace(*p.CispayID) != "" {
 			return "🔗 платёж cisPay: " + htmlCode(strings.TrimSpace(*p.CispayID))
+		}
+	case database.InvoiceTypeAnore, database.InvoiceTypeAnoreSBP, database.InvoiceTypeAnoreCard, database.InvoiceTypeAnoreCrypto:
+		if p.AnoreID != nil && strings.TrimSpace(*p.AnoreID) != "" {
+			return "🔗 платёж Anore: " + htmlCode(strings.TrimSpace(*p.AnoreID))
 		}
 	case database.InvoiceTypeHeleket:
 		if p.HeleketID != nil && strings.TrimSpace(*p.HeleketID) != "" {
@@ -385,6 +391,25 @@ func (s *PaymentService) NotifyHeleketNeedsAttention(ctx context.Context, purcha
 	}
 	b.WriteString(amountPeriodLine(purchase))
 	b.WriteString("\n\nАвтозачисления не было — проверьте и закройте вручную.")
+
+	s.sendPaymentsGroupHTML(ctx, b.String(), s.paymentsNotifyToUserReplyMarkup(purchase.CustomerID))
+}
+
+// NotifyAnoreNeedsAttention зовёт админа на счёт Anore, который нельзя закрыть
+// автоматически: деньги пришли, а сумма не та или покупка уже отменена.
+func (s PaymentService) NotifyAnoreNeedsAttention(ctx context.Context, purchase *database.Purchase, status, reason string) {
+	if purchase == nil {
+		return
+	}
+	var b strings.Builder
+	b.WriteString("⚠️ <b>Anore: нужен ручной разбор</b>\n\n")
+	b.WriteString(html.EscapeString(reason))
+	b.WriteString(fmt.Sprintf("\n\n🧾 покупка #%d, статус в базе: %s\n", purchase.ID, htmlCode(string(purchase.Status))))
+	b.WriteString("💠 статус в Anore: " + htmlCode(status) + "\n")
+	if link := paymentLinkBlock(purchase); link != "" {
+		b.WriteString(link + "\n")
+	}
+	b.WriteString(amountPeriodLine(purchase))
 
 	s.sendPaymentsGroupHTML(ctx, b.String(), s.paymentsNotifyToUserReplyMarkup(purchase.CustomerID))
 }

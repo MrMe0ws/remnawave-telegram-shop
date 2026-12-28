@@ -141,6 +141,18 @@
   "cispay_crypto_button": {
     "text": "₿ Крипта - cisPay"
   },
+  "anore_button": {
+    "text": "💳 Anore"
+  },
+  "anore_sbp_button": {
+    "text": "💳 СБП - Anore"
+  },
+  "anore_card_button": {
+    "text": "💳 Карта - Anore"
+  },
+  "anore_crypto_button": {
+    "text": "₿ Крипта - Anore"
+  },
   "heleket_button": {
     "text": "₿ Другая крипта"
   },
@@ -351,6 +363,9 @@
   "purchase_history_method_cispay_sbp": "СБП",
   "purchase_history_method_cispay_card": "Карта",
   "purchase_history_method_cispay_crypto": "Крипта",
+  "purchase_history_method_anore_sbp": "СБП",
+  "purchase_history_method_anore_card": "Карта",
+  "purchase_history_method_anore_crypto": "Крипта",
   "purchase_history_method_heleket": "Другая крипта",
   "purchase_history_method_stars": "ТГ звезды",
   "purchase_history_method_crypto": "Крипто",

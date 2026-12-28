@@ -164,6 +164,10 @@ var CheckoutMethodProviders = []string{
 	"cispay_sbp",
 	"cispay_card",
 	"cispay_crypto",
+	"anore",
+	"anore_sbp",
+	"anore_card",
+	"anore_crypto",
 }
 
 // CheckoutMethodYookassaPrefix — начало id кнопки ЮKassa: "yookassa:sbp".

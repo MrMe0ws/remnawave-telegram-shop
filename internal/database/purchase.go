@@ -35,6 +35,11 @@ const (
 	InvoiceTypeCispaySBP    InvoiceType = "csp_sbp"
 	InvoiceTypeCispayCard   InvoiceType = "csp_card"
 	InvoiceTypeCispayCrypto InvoiceType = "csp_crypto"
+	// Anore (https://anore.cc): общая форма, СБП, карта, крипта.
+	InvoiceTypeAnore       InvoiceType = "anore"
+	InvoiceTypeAnoreSBP    InvoiceType = "anr_sbp"
+	InvoiceTypeAnoreCard   InvoiceType = "anr_card"
+	InvoiceTypeAnoreCrypto InvoiceType = "anr_crypto"
 )
 
 // CispayInvoiceTypes перечисляет все invoice_type cisPay (поллинг, статистика).
@@ -51,6 +56,26 @@ func CispayInvoiceTypes() []InvoiceType {
 func InvoiceTypeIsCispay(t InvoiceType) bool {
 	switch t {
 	case InvoiceTypeCispay, InvoiceTypeCispaySBP, InvoiceTypeCispayCard, InvoiceTypeCispayCrypto:
+		return true
+	default:
+		return false
+	}
+}
+
+// AnoreInvoiceTypes перечисляет все invoice_type Anore (поллинг, статистика).
+func AnoreInvoiceTypes() []InvoiceType {
+	return []InvoiceType{
+		InvoiceTypeAnore,
+		InvoiceTypeAnoreSBP,
+		InvoiceTypeAnoreCard,
+		InvoiceTypeAnoreCrypto,
+	}
+}
+
+// InvoiceTypeIsAnore — true для любого метода Anore.
+func InvoiceTypeIsAnore(t InvoiceType) bool {
+	switch t {
+	case InvoiceTypeAnore, InvoiceTypeAnoreSBP, InvoiceTypeAnoreCard, InvoiceTypeAnoreCrypto:
 		return true
 	default:
 		return false
@@ -82,7 +107,7 @@ func InvoiceTypeIsPlatega(t InvoiceType) bool {
 
 // InvoiceTypeIsPlategaCryptoOrCryptopay — оплаты, где в публичных и налоговых формулировках нельзя указывать криптовалюту.
 func InvoiceTypeIsPlategaCryptoOrCryptopay(t InvoiceType) bool {
-	return t == InvoiceTypeCrypto || t == InvoiceTypePlategaCrypto || t == InvoiceTypeCispayCrypto
+	return t == InvoiceTypeCrypto || t == InvoiceTypePlategaCrypto || t == InvoiceTypeCispayCrypto || t == InvoiceTypeAnoreCrypto
 }
 
 type PurchaseStatus string
@@ -125,6 +150,8 @@ type Purchase struct {
 	HeleketURL             *string        `db:"heleket_url"`
 	CispayID               *string        `db:"cispay_id"`
 	CispayURL              *string        `db:"cispay_url"`
+	AnoreID                *string        `db:"anore_id"`
+	AnoreURL               *string        `db:"anore_url"`
 	ExtraHwid              int            `db:"extra_hwid"`
 	PromoCodeID            *int64         `db:"promo_code_id"`
 	DiscountPercentApplied *int           `db:"discount_percent_applied"`
@@ -163,6 +190,7 @@ var purchaseColumns = []string{
 	"platega_id", "platega_url",
 	"heleket_id", "heleket_url",
 	"cispay_id", "cispay_url",
+	"anore_id", "anore_url",
 	"traffic_pack_id", "traffic_pack_kind", "traffic_pack_bytes",
 }
 
@@ -178,6 +206,7 @@ func purchaseScanArgs(p *Purchase) []interface{} {
 		&p.PlategaID, &p.PlategaURL,
 		&p.HeleketID, &p.HeleketURL,
 		&p.CispayID, &p.CispayURL,
+		&p.AnoreID, &p.AnoreURL,
 		&p.TrafficPackID, &p.TrafficPackKind, &p.TrafficPackBytes,
 	}
 }
@@ -187,8 +216,8 @@ func (cr *PurchaseRepository) Create(ctx context.Context, purchase *Purchase) (i
 		purchase.PurchaseKind = PurchaseKindSubscription
 	}
 	buildInsert := sq.Insert("purchase").
-		Columns("amount", "customer_id", "month", "currency", "expire_at", "status", "invoice_type", "crypto_invoice_id", "crypto_invoice_url", "yookasa_url", "yookasa_id", "platega_id", "platega_url", "heleket_id", "heleket_url", "cispay_id", "cispay_url", "extra_hwid", "promo_code_id", "discount_percent_applied", "tariff_id", "purchase_kind", "is_early_downgrade", "traffic_pack_id", "traffic_pack_kind", "traffic_pack_bytes").
-		Values(purchase.Amount, purchase.CustomerID, purchase.Month, purchase.Currency, purchase.ExpireAt, purchase.Status, purchase.InvoiceType, purchase.CryptoInvoiceID, purchase.CryptoInvoiceLink, purchase.YookasaURL, purchase.YookasaID, purchase.PlategaID, purchase.PlategaURL, purchase.HeleketID, purchase.HeleketURL, purchase.CispayID, purchase.CispayURL, purchase.ExtraHwid, purchase.PromoCodeID, purchase.DiscountPercentApplied, purchase.TariffID, purchase.PurchaseKind, purchase.IsEarlyDowngrade, purchase.TrafficPackID, purchase.TrafficPackKind, purchase.TrafficPackBytes).
+		Columns("amount", "customer_id", "month", "currency", "expire_at", "status", "invoice_type", "crypto_invoice_id", "crypto_invoice_url", "yookasa_url", "yookasa_id", "platega_id", "platega_url", "heleket_id", "heleket_url", "cispay_id", "cispay_url", "anore_id", "anore_url", "extra_hwid", "promo_code_id", "discount_percent_applied", "tariff_id", "purchase_kind", "is_early_downgrade", "traffic_pack_id", "traffic_pack_kind", "traffic_pack_bytes").
+		Values(purchase.Amount, purchase.CustomerID, purchase.Month, purchase.Currency, purchase.ExpireAt, purchase.Status, purchase.InvoiceType, purchase.CryptoInvoiceID, purchase.CryptoInvoiceLink, purchase.YookasaURL, purchase.YookasaID, purchase.PlategaID, purchase.PlategaURL, purchase.HeleketID, purchase.HeleketURL, purchase.CispayID, purchase.CispayURL, purchase.AnoreID, purchase.AnoreURL, purchase.ExtraHwid, purchase.PromoCodeID, purchase.DiscountPercentApplied, purchase.TariffID, purchase.PurchaseKind, purchase.IsEarlyDowngrade, purchase.TrafficPackID, purchase.TrafficPackKind, purchase.TrafficPackBytes).
 		Suffix("RETURNING id").
 		PlaceholderFormat(sq.Dollar)
 
@@ -204,6 +233,39 @@ func (cr *PurchaseRepository) Create(ctx context.Context, purchase *Purchase) (i
 	}
 
 	return id, nil
+}
+
+// FindByInvoiceTypesCreatedSince — покупки этих типов в статусе status, созданные
+// не раньше since, по возрастанию id.
+func (cr *PurchaseRepository) FindByInvoiceTypesCreatedSince(ctx context.Context, types []InvoiceType, status PurchaseStatus, since time.Time) ([]Purchase, error) {
+	sql, args, err := sq.Select(purchaseColumns...).
+		From("purchase").
+		Where(sq.And{
+			sq.Eq{"invoice_type": types},
+			sq.Eq{"status": status},
+			sq.GtOrEq{"created_at": since},
+		}).
+		OrderBy("id").
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return nil, err
+	}
+	rows, err := cr.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query purchases: %w", err)
+	}
+	defer rows.Close()
+
+	var purchases []Purchase
+	for rows.Next() {
+		var p Purchase
+		if err := rows.Scan(purchaseScanArgs(&p)...); err != nil {
+			return nil, fmt.Errorf("failed to scan purchase: %w", err)
+		}
+		purchases = append(purchases, p)
+	}
+	return purchases, rows.Err()
 }
 
 func (cr *PurchaseRepository) FindByInvoiceTypeAndStatus(ctx context.Context, invoiceType InvoiceType, status PurchaseStatus) (*[]Purchase, error) {
@@ -485,6 +547,10 @@ func (pr *PurchaseRepository) FindSuccessfulPaidPurchaseByCustomer(ctx context.C
 				sq.Eq{"invoice_type": InvoiceTypeCispaySBP},
 				sq.Eq{"invoice_type": InvoiceTypeCispayCard},
 				sq.Eq{"invoice_type": InvoiceTypeCispayCrypto},
+				sq.Eq{"invoice_type": InvoiceTypeAnore},
+				sq.Eq{"invoice_type": InvoiceTypeAnoreSBP},
+				sq.Eq{"invoice_type": InvoiceTypeAnoreCard},
+				sq.Eq{"invoice_type": InvoiceTypeAnoreCrypto},
 			},
 		}).
 		OrderBy("paid_at DESC").
@@ -748,6 +814,7 @@ const adminPurchaseSelectCols = `p.id, p.amount, p.customer_id, p.created_at, p.
 	p.platega_id, p.platega_url,
 	p.heleket_id, p.heleket_url,
 	p.cispay_id, p.cispay_url,
+	p.anore_id, p.anore_url,
 	p.traffic_pack_id, p.traffic_pack_kind, p.traffic_pack_bytes,
 	c.telegram_id, c.telegram_username, c.is_web_only`
 

@@ -6,6 +6,7 @@ import { useAuthBootstrap } from '@/hooks/useAuthBootstrap'
 import { cn } from '@/lib/utils'
 import {
   CISPAY_METHOD_IDS,
+  ANORE_METHOD_IDS,
   PLATEGA_METHOD_IDS,
   YOOKASSA_METHOD_IDS,
   availableCheckoutMethods,
@@ -13,12 +14,16 @@ import {
   cispayCheckoutId,
   cispayMethodsFrom,
   isCispayMethodId,
+  anoreCheckoutId,
+  anoreMethodsFrom,
+  isAnoreMethodId,
   isPlategaMethodId,
   isYookassaMethodId,
   plategaCheckoutId,
   plategaMethodsFrom,
   yookassaMethodsFrom,
   type CispayMethodId,
+  type AnoreMethodId,
   type PlategaMethodId,
   type YookassaMethodId,
 } from '@/features/checkout/paymentMethods'
@@ -54,6 +59,16 @@ export function parseCispayMethodsSetting(value: string): CispayMethodId[] {
   for (const raw of value.split(',')) {
     const id = raw.trim().toLowerCase()
     if (isCispayMethodId(id) && !out.includes(id)) out.push(id)
+  }
+  return out.length > 0 ? out : ['all']
+}
+
+/** «sbp,crypto» → список; пусто — только общая форма Anore. */
+export function parseAnoreMethodsSetting(value: string): AnoreMethodId[] {
+  const out: AnoreMethodId[] = []
+  for (const raw of value.split(',')) {
+    const id = raw.trim().toLowerCase()
+    if (isAnoreMethodId(id) && !out.includes(id)) out.push(id)
   }
   return out.length > 0 ? out : ['all']
 }
@@ -266,16 +281,49 @@ export function AdminCispayMethodsEditor({
   )
 }
 
+/** ANORE_PAYMENT_METHODS: какие кнопки Anore показывать и в каком порядке. */
+export function AdminAnoreMethodsEditor({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string
+  disabled?: boolean
+  onChange: (next: string) => void
+}) {
+  const { t } = useTranslation()
+  const checked = useMemo(() => parseAnoreMethodsSetting(value), [value])
+  const items: MethodItem[] = ANORE_METHOD_IDS.map((id) => ({
+    id,
+    checkoutId: anoreCheckoutId(id),
+    label: t(`admin.settings.anoreMethods.${id}`),
+    hint: id === 'all' ? t('admin.settings.anoreMethods.allHint') : id,
+    icon: checkoutMethodMeta(anoreCheckoutId(id), t).icon,
+  }))
+  const hasSpecific = checked.some((id) => id !== 'all')
+
+  return (
+    <AdminMethodList
+      items={items}
+      enabledIds={checked}
+      disabled={disabled}
+      warning={hasSpecific ? t('admin.settings.anoreMethods.connectWarning') : null}
+      onChange={(next) => onChange(serializeMethods(next))}
+    />
+  )
+}
+
 /**
  * CABINET_CHECKOUT_DEFAULT_METHOD: способ, выбранный заранее для тех, кто
  * ещё не платил. Список — включённые сейчас способы, с кнопками ЮKassa и
- * Platega и cisPay из черновиков соседних настроек.
+ * Platega, cisPay и Anore из черновиков соседних настроек.
  */
 export function AdminCheckoutDefaultMethodEditor({
   value,
   yookassaMethodsValue,
   plategaMethodsValue,
   cispayMethodsValue,
+  anoreMethodsValue,
   disabled,
   onChange,
 }: {
@@ -286,6 +334,8 @@ export function AdminCheckoutDefaultMethodEditor({
   plategaMethodsValue: string
   /** Черновик CISPAY_PAYMENT_METHODS. */
   cispayMethodsValue: string
+  /** Черновик ANORE_PAYMENT_METHODS. */
+  anoreMethodsValue: string
   disabled?: boolean
   onChange: (next: string) => void
 }) {
@@ -298,12 +348,15 @@ export function AdminCheckoutDefaultMethodEditor({
   const anyPlatega = PLATEGA_METHOD_IDS.some((id) => providerEnabled[plategaCheckoutId(id) as keyof typeof providerEnabled])
   const cispayMethods = cispayMethodsFrom(parseCispayMethodsSetting(cispayMethodsValue))
   const anyCispay = CISPAY_METHOD_IDS.some((id) => providerEnabled[cispayCheckoutId(id) as keyof typeof providerEnabled])
+  const anoreMethods = anoreMethodsFrom(parseAnoreMethodsSetting(anoreMethodsValue))
+  const anyAnore = ANORE_METHOD_IDS.some((id) => providerEnabled[anoreCheckoutId(id) as keyof typeof providerEnabled])
   const enabledForList = {
     ...providerEnabled,
     ...(anyPlatega ? Object.fromEntries(PLATEGA_METHOD_IDS.map((id) => [plategaCheckoutId(id), true])) : {}),
     ...(anyCispay ? Object.fromEntries(CISPAY_METHOD_IDS.map((id) => [cispayCheckoutId(id), true])) : {}),
+    ...(anyAnore ? Object.fromEntries(ANORE_METHOD_IDS.map((id) => [anoreCheckoutId(id), true])) : {}),
   }
-  const methods = availableCheckoutMethods(enabledForList, yookassaMethods, plategaMethods, cispayMethods)
+  const methods = availableCheckoutMethods(enabledForList, yookassaMethods, plategaMethods, cispayMethods, anoreMethods)
 
   const options = methods.map((id) => {
     const meta = checkoutMethodMeta(id, t)

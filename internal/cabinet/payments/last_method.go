@@ -67,6 +67,14 @@ func checkoutMethodForInvoice(t database.InvoiceType, yookassaMethod *string) st
 		return repository.CheckoutProviderCispayCard
 	case database.InvoiceTypeCispayCrypto:
 		return repository.CheckoutProviderCispayCrypto
+	case database.InvoiceTypeAnore:
+		return repository.CheckoutProviderAnore
+	case database.InvoiceTypeAnoreSBP:
+		return repository.CheckoutProviderAnoreSBP
+	case database.InvoiceTypeAnoreCard:
+		return repository.CheckoutProviderAnoreCard
+	case database.InvoiceTypeAnoreCrypto:
+		return repository.CheckoutProviderAnoreCrypto
 	case database.InvoiceTypeHeleket:
 		return repository.CheckoutProviderHeleket
 	}

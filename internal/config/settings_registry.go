@@ -160,6 +160,12 @@ func baseRuntimeSettings() []SettingField {
 			Current: func() string { return boolStr(conf.isCispayEnabled) },
 		},
 		{
+			Key: "ANORE_ENABLED", Group: "payments", Type: SettingBool, Instant: true,
+			Apply: applyPaymentToggle(AnoreHasCredentials, anoreCredentialsHint,
+				func(v bool) { conf.isAnoreEnabled = v }),
+			Current: func() string { return boolStr(conf.isAnoreEnabled) },
+		},
+		{
 			Key: "HELEKET_ENABLED", Group: "payments", Type: SettingBool, Instant: true,
 			Apply: applyPaymentToggle(HeleketHasCredentials, heleketCredentialsHint,
 				func(v bool) { conf.isHeleketEnabled = v }),
@@ -179,6 +185,11 @@ func baseRuntimeSettings() []SettingField {
 			Key: "CISPAY_PAYMENT_METHODS", Group: "payments", Type: SettingText,
 			Apply:   applyCispayPaymentMethods(),
 			Current: cispayPaymentMethodsCurrent(),
+		},
+		{
+			Key: "ANORE_PAYMENT_METHODS", Group: "payments", Type: SettingText,
+			Apply:   applyAnorePaymentMethods(),
+			Current: anorePaymentMethodsCurrent(),
 		},
 		{
 			Key: "CABINET_CHECKOUT_DEFAULT_METHOD", Group: "payments", Type: SettingText,
@@ -867,6 +878,8 @@ const plategaCredentialsHint = "set PLATEGA_MERCHANT_ID and PLATEGA_SECRET in .e
 
 const cispayCredentialsHint = "set CISPAY_SHOP_ID and CISPAY_API_KEY in .env first"
 
+const anoreCredentialsHint = "set ANORE_API_KEY in .env first"
+
 const heleketCredentialsHint = "set HELEKET_MERCHANT_ID and HELEKET_API_KEY in .env first"
 
 // applyPaymentToggle — переключатель способа оплаты, который нельзя включить
@@ -1045,6 +1058,9 @@ func moynalogReceiptForCurrent() string {
 	}
 	if conf.moynalogReceiptCispay {
 		parts = append(parts, "cispay")
+	}
+	if conf.moynalogReceiptAnore {
+		parts = append(parts, "anore")
 	}
 	if conf.moynalogReceiptCrypto {
 		parts = append(parts, "crypto")

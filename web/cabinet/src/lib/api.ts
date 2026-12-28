@@ -349,6 +349,10 @@ export interface AuthBootstrapResponse {
     cispay_sbp?: boolean
     cispay_card?: boolean
     cispay_crypto?: boolean
+    anore?: boolean
+    anore_sbp?: boolean
+    anore_card?: boolean
+    anore_crypto?: boolean
     heleket?: boolean
   }
   /** Кнопки ЮKassa по способам (YOOKASA_PAYMENT_METHODS); ["all"] — одна кнопка с формой ЮKassa со всеми способами. */
@@ -357,6 +361,8 @@ export interface AuthBootstrapResponse {
   platega_methods?: string[]
   /** Кнопки cisPay по способам (CISPAY_PAYMENT_METHODS), порядок как в настройке; ["all"] — общая форма. */
   cispay_methods?: string[]
+  /** Кнопки Anore по способам (ANORE_PAYMENT_METHODS), порядок как в настройке; ["all"] — общая форма. */
+  anore_methods?: string[]
   /** Способ, выбранный заранее для тех, кто ещё не платил (CABINET_CHECKOUT_DEFAULT_METHOD): «yookassa:sbp», «platega_sbp»…; пусто — не выбран. */
   checkout_default_method?: string
   /** Свои названия кнопок способов оплаты (CABINET_PAYMENT_METHOD_LABELS): {id кнопки: название}; применяются только в русском интерфейсе. */

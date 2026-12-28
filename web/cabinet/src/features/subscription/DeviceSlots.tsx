@@ -39,6 +39,10 @@ const PRICE_PROVIDER_ORDER = [
   'cispay',
   'cispay_sbp',
   'cispay_crypto',
+  'anore',
+  'anore_sbp',
+  'anore_card',
+  'anore_crypto',
   'cryptopay',
   'heleket',
 ] as const

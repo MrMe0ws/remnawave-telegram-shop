@@ -573,6 +573,8 @@ export interface AdminPaymentDetailDTO extends AdminPaymentListItemDTO {
   heleket_url?: string | null
   cispay_id?: string | null
   cispay_url?: string | null
+  anore_id?: string | null
+  anore_url?: string | null
   provider_txn_id?: string | null
   idempotency_key?: string | null
   checkout_provider?: string | null

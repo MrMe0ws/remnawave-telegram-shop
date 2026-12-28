@@ -576,6 +576,7 @@
       "kindSubscriptionWithHwid": "Subscription + extra devices ({{months}} mo., +{{n}})",
       "methodPlatega": "Platega",
       "methodCispay": "cisPay",
+      "methodAnore": "Anore",
       "kindExtraTraffic": "Traffic top-up"
     },
     "support": {
@@ -1151,6 +1152,10 @@
       "cispaySbp": "SBP",
       "cispayCard": "Card",
       "cispayCrypto": "Crypto",
+      "providerHintAnore": "Anore",
+      "anoreSbp": "SBP",
+      "anoreCard": "Card",
+      "anoreCrypto": "Crypto",
       "methodNotAvailableForAmount": "This payment method is not available for this amount. Please choose another one",
       "plategaSbp": "SBP",
       "plategaAcquiring": "Mir card",
@@ -1189,6 +1194,7 @@
       "previewError": "Could not recalculate the amount. Showing catalog price — you will be charged the actual total at checkout.",
       "plategaAll": "Cards, SBP & crypto",
       "cispayAll": "Cards, SBP & crypto",
+      "anoreAll": "Cards, SBP & crypto",
       "devicesTitle_one": "{{count}} device",
       "devicesTitle_other": "{{count}} devices",
       "trafficLimited": "{{gb}} GB of traffic",
@@ -2354,6 +2360,10 @@
           "cspSbp": "cisPay SBP",
           "cspCard": "cisPay card",
           "cspCrypto": "cisPay crypto",
+          "anore": "Anore",
+          "anrSbp": "Anore SBP",
+          "anrCard": "Anore card",
+          "anrCrypto": "Anore crypto",
           "heleket": "Heleket"
         },
         "monthsShort": "{{count}} mo.",
@@ -4166,6 +4176,7 @@
             "providers": "Payment methods",
             "platega": "Platega buttons",
             "cispay": "cisPay buttons",
+            "anore": "Anore buttons",
             "yookassa": "YooKassa buttons",
             "checkout": "Preselected in the cabinet"
           },
@@ -4610,7 +4621,7 @@
           },
           "MOYNALOG_RECEIPT_FOR": {
             "label": "Payment methods to report",
-            "hint": "yookassa, platega, cispay, crypto comma-separated. Empty — no receipts are sent"
+            "hint": "yookassa, platega, cispay, anore, crypto comma-separated. Empty — no receipts are sent"
           },
           "MOYNALOG_RETRY_MAX_AGE_HOURS": {
             "label": "Retry window, hours",
@@ -5124,6 +5135,14 @@
             "label": "cisPay buttons",
             "hint": ""
           },
+          "ANORE_ENABLED": {
+            "label": "Anore",
+            "hint": "Credentials are set in .env"
+          },
+          "ANORE_PAYMENT_METHODS": {
+            "label": "Anore buttons",
+            "hint": ""
+          },
           "TRAFFIC_SPLIT_ENABLED": {
             "label": "Split traffic (bypass) and top-up",
             "hint": "Off — the worker does not run and the bypass limit is not applied. Turn on once a tariff has bypass nodes set."
@@ -5181,6 +5200,14 @@
           "card": "Card (from 50 RUB)",
           "crypto": "Crypto",
           "connectWarning": "Every method except the general form must be enabled in your cisPay account, otherwise the payment will not be created."
+        },
+        "anoreMethods": {
+          "all": "Anore general form",
+          "allHint": "The payer picks the method on the Anore page",
+          "sbp": "SBP",
+          "card": "Card",
+          "crypto": "Crypto",
+          "connectWarning": "Every method except the general form must be enabled in your Anore account, otherwise the payment will not be created."
         }
       },
       "guide": {

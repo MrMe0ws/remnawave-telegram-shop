@@ -195,6 +195,10 @@ func (h *AuthHandler) AuthBootstrap(w http.ResponseWriter, r *http.Request) {
 			"cispay_sbp":        botcfg.CispayMethodEnabled("sbp"),
 			"cispay_card":       botcfg.CispayMethodEnabled("card"),
 			"cispay_crypto":     botcfg.CispayMethodEnabled("crypto"),
+			"anore":             botcfg.AnoreMethodEnabled("all"),
+			"anore_sbp":         botcfg.AnoreMethodEnabled("sbp"),
+			"anore_card":        botcfg.AnoreMethodEnabled("card"),
+			"anore_crypto":      botcfg.AnoreMethodEnabled("crypto"),
 			"heleket":           botcfg.IsHeleketEnabled(),
 		},
 		// YOOKASA_PAYMENT_METHODS: кнопки ЮKassa по способам; ["all"] — одна
@@ -204,6 +208,8 @@ func (h *AuthHandler) AuthBootstrap(w http.ResponseWriter, r *http.Request) {
 		"platega_methods": botcfg.PlategaPaymentMethods(),
 		// CISPAY_PAYMENT_METHODS: кнопки cisPay по способам, порядок как в настройке.
 		"cispay_methods": botcfg.CispayPaymentMethods(),
+		// ANORE_PAYMENT_METHODS: кнопки Anore по способам, порядок как в настройке.
+		"anore_methods": botcfg.AnorePaymentMethods(),
 		// CABINET_CHECKOUT_DEFAULT_METHOD: способ, выбранный заранее для тех,
 		// кто ещё не платил. Пусто — ничего не выбрано.
 		"checkout_default_method": botcfg.CheckoutDefaultMethod(),

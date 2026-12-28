@@ -31,6 +31,8 @@ export function useAdminBotSettingsPatch() {
         'PLATEGA_ENABLED' in variables ||
         'CISPAY_PAYMENT_METHODS' in variables ||
         'CISPAY_ENABLED' in variables ||
+        'ANORE_PAYMENT_METHODS' in variables ||
+        'ANORE_ENABLED' in variables ||
         'CABINET_CHECKOUT_DEFAULT_METHOD' in variables ||
         'CABINET_PAYMENT_METHOD_LABELS' in variables
       ) {

@@ -26,17 +26,18 @@ import (
 	"strings"
 	"time"
 
+	"remnawave-tg-shop-bot/internal/anore"
 	"remnawave-tg-shop-bot/internal/cabinet/bootstrap"
 	cabmetrics "remnawave-tg-shop-bot/internal/cabinet/metrics"
 	"remnawave-tg-shop-bot/internal/cabinet/repository"
 	cabsvc "remnawave-tg-shop-bot/internal/cabinet/service"
+	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/config"
 	"remnawave-tg-shop-bot/internal/cryptopay"
 	"remnawave-tg-shop-bot/internal/database"
 	"remnawave-tg-shop-bot/internal/heleket"
 	"remnawave-tg-shop-bot/internal/loyalty"
 	"remnawave-tg-shop-bot/internal/payment"
-	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/platega"
 	promosvc "remnawave-tg-shop-bot/internal/promo"
 	"remnawave-tg-shop-bot/internal/remnawave"
@@ -844,6 +845,12 @@ func (s *CheckoutService) ensureProviderEnabled(provider string) error {
 		if err != nil || !cispay.MethodEnabled(it, config.CispayMethodEnabled) {
 			return fmt.Errorf("%w: cispay method disabled", ErrProviderDisabled)
 		}
+	case repository.CheckoutProviderAnore, repository.CheckoutProviderAnoreSBP,
+		repository.CheckoutProviderAnoreCard, repository.CheckoutProviderAnoreCrypto:
+		it, err := mapProviderToInvoiceType(provider)
+		if err != nil || !anore.MethodEnabled(it, config.AnoreMethodEnabled) {
+			return fmt.Errorf("%w: anore method disabled", ErrProviderDisabled)
+		}
 	case repository.CheckoutProviderHeleket:
 		if !config.IsHeleketEnabled() {
 			return fmt.Errorf("%w: heleket disabled", ErrProviderDisabled)
@@ -1017,6 +1024,11 @@ func (s *CheckoutService) withProviderOverrides(
 		if returnURL != "" {
 			ctx = context.WithValue(ctx, cispay.CtxKeyReturnURL, returnURL)
 		}
+	case repository.CheckoutProviderAnore, repository.CheckoutProviderAnoreSBP,
+		repository.CheckoutProviderAnoreCard, repository.CheckoutProviderAnoreCrypto:
+		if returnURL != "" {
+			ctx = context.WithValue(ctx, anore.CtxKeyReturnURL, returnURL)
+		}
 	case repository.CheckoutProviderHeleket:
 		if returnURL != "" {
 			ctx = context.WithValue(ctx, heleket.CtxKeyReturnURL, returnURL)
@@ -1095,6 +1107,14 @@ func mapProviderToInvoiceType(provider string) (database.InvoiceType, error) {
 		return database.InvoiceTypeCispayCard, nil
 	case repository.CheckoutProviderCispayCrypto:
 		return database.InvoiceTypeCispayCrypto, nil
+	case repository.CheckoutProviderAnore:
+		return database.InvoiceTypeAnore, nil
+	case repository.CheckoutProviderAnoreSBP:
+		return database.InvoiceTypeAnoreSBP, nil
+	case repository.CheckoutProviderAnoreCard:
+		return database.InvoiceTypeAnoreCard, nil
+	case repository.CheckoutProviderAnoreCrypto:
+		return database.InvoiceTypeAnoreCrypto, nil
 	case repository.CheckoutProviderHeleket:
 		return database.InvoiceTypeHeleket, nil
 	default:
@@ -1145,6 +1165,10 @@ func paymentURLFromPurchase(p *database.Purchase) string {
 	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
 		if p.CispayURL != nil {
 			return *p.CispayURL
+		}
+	case database.InvoiceTypeAnore, database.InvoiceTypeAnoreSBP, database.InvoiceTypeAnoreCard, database.InvoiceTypeAnoreCrypto:
+		if p.AnoreURL != nil {
+			return *p.AnoreURL
 		}
 	case database.InvoiceTypeHeleket:
 		if p.HeleketURL != nil {

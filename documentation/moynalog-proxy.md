@@ -31,9 +31,9 @@ docker compose down && docker compose up -d
 
 ## Какие оплаты уходят в «Мой налог»
 
-`MOYNALOG_RECEIPT_FOR` — список через запятую: `yookassa`, `platega`, `cispay`, `crypto`.
+`MOYNALOG_RECEIPT_FOR` — список через запятую: `yookassa`, `platega`, `cispay`, `anore`, `crypto`.
 
-- Не задана — по умолчанию yookassa и platega (cisPay не включается).
+- Не задана — по умолчанию yookassa и platega (cisPay и Anore не включаются).
 - Задана пустой строкой — ни один способ.
 
 Подробности переменных — [env.md](./env.md).

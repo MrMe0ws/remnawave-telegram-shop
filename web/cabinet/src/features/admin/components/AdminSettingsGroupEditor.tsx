@@ -16,6 +16,7 @@ import { AdminFortuneChancesEditor, FORTUNE_CHANCES_KEYS } from './AdminFortuneC
 import {
   AdminCheckoutDefaultMethodEditor,
   AdminCispayMethodsEditor,
+  AdminAnoreMethodsEditor,
   AdminPlategaMethodsEditor,
   AdminYookassaMethodsEditor,
 } from './AdminPaymentMethodsEditors'
@@ -254,6 +255,18 @@ export function AdminSettingsGroupEditor({
       )
     }
 
+    if (field.key === 'ANORE_PAYMENT_METHODS') {
+      return (
+        <div key={field.key} className="border-b border-border/50 py-3 last:border-0">
+          <AdminAnoreMethodsEditor
+            value={value}
+            disabled={saving}
+            onChange={(next) => onDraftChange(field.key, next)}
+          />
+        </div>
+      )
+    }
+
     if (field.key === 'CABINET_CHECKOUT_DEFAULT_METHOD') {
       return (
         <div key={field.key} className="border-b border-border/50 py-3 last:border-0">
@@ -267,6 +280,9 @@ export function AdminSettingsGroupEditor({
             }
             cispayMethodsValue={
               draft.CISPAY_PAYMENT_METHODS ?? fieldByKey.get('CISPAY_PAYMENT_METHODS')?.value ?? ''
+            }
+            anoreMethodsValue={
+              draft.ANORE_PAYMENT_METHODS ?? fieldByKey.get('ANORE_PAYMENT_METHODS')?.value ?? ''
             }
             disabled={saving}
             onChange={(next) => onDraftChange(field.key, next)}

@@ -6,15 +6,16 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"remnawave-tg-shop-bot/internal/anore"
 	cabcfg "remnawave-tg-shop-bot/internal/cabinet/config"
 	"remnawave-tg-shop-bot/internal/cabinetnotify"
 	"remnawave-tg-shop-bot/internal/cache"
+	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/config"
 	"remnawave-tg-shop-bot/internal/cryptopay"
 	"remnawave-tg-shop-bot/internal/database"
 	"remnawave-tg-shop-bot/internal/heleket"
 	"remnawave-tg-shop-bot/internal/loyalty"
-	"remnawave-tg-shop-bot/internal/cispay"
 	"remnawave-tg-shop-bot/internal/platega"
 	"remnawave-tg-shop-bot/internal/promo"
 	"remnawave-tg-shop-bot/internal/receipt"
@@ -111,6 +112,7 @@ type PaymentService struct {
 	yookasaClient         *yookasa.Client
 	plategaClient         *platega.Client
 	cispayClient          *cispay.Client
+	anoreClient           *anore.Client
 	heleketClient         *heleket.Client
 	referralRepository    *database.ReferralRepository
 	referralLedger        *database.ReferralBonusLedgerRepository
@@ -190,6 +192,21 @@ func mapCispayCreateError(err error) error {
 // утилиты. Вызывать сразу после NewPaymentService, до первого использования.
 func (s *PaymentService) SetCispayClient(client *cispay.Client) {
 	s.cispayClient = client
+}
+
+// mapAnoreCreateError: 400 от Anore — отказ по параметрам счёта (лимиты суммы и
+// т.п.), а не недоступность кассы. Остальное — как есть.
+func mapAnoreCreateError(err error) error {
+	var apiErr *anore.APIError
+	if errors.As(err, &apiErr) && apiErr.IsBadRequest() {
+		return fmt.Errorf("%w: %w", ErrMethodNotAvailableForAmount, err)
+	}
+	return err
+}
+
+// SetAnoreClient подключает клиент Anore; отдельным методом — как SetCispayClient.
+func (s *PaymentService) SetAnoreClient(client *anore.Client) {
+	s.anoreClient = client
 }
 
 func (s PaymentService) ProcessPurchaseById(ctx context.Context, purchaseId int64) error {
@@ -1183,6 +1200,10 @@ func invoiceUsesMoynalogReceipt(p *database.Purchase) bool {
 		if database.InvoiceTypeIsCispay(p.InvoiceType) {
 			return config.MoynalogReceiptForCispay()
 		}
+		if database.InvoiceTypeIsAnore(p.InvoiceType) {
+			// Оплата по тестовому ключу — не доход.
+			return config.MoynalogReceiptForAnore() && !config.AnoreIsTestKey()
+		}
 	}
 	return false
 }
@@ -1254,6 +1275,14 @@ func invoiceDescriptionPlategaSuffix(t database.InvoiceType) string {
 		return " — cisPay, карта"
 	case database.InvoiceTypeCispayCrypto:
 		return ""
+	case database.InvoiceTypeAnore:
+		return " — Anore"
+	case database.InvoiceTypeAnoreSBP:
+		return " — Anore, СБП"
+	case database.InvoiceTypeAnoreCard:
+		return " — Anore, карта"
+	case database.InvoiceTypeAnoreCrypto:
+		return ""
 	default:
 		return ""
 	}
@@ -1270,6 +1299,8 @@ func (s PaymentService) CreatePurchase(ctx context.Context, amount float64, mont
 		return s.createPlategaInvoice(ctx, amount, months, 0, customer, meta, tariffID, extras, invoiceType)
 	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
 		return s.createCispayInvoice(ctx, amount, months, 0, customer, meta, tariffID, extras, invoiceType)
+	case database.InvoiceTypeAnore, database.InvoiceTypeAnoreSBP, database.InvoiceTypeAnoreCard, database.InvoiceTypeAnoreCrypto:
+		return s.createAnoreInvoice(ctx, amount, months, 0, customer, meta, tariffID, extras, invoiceType)
 	case database.InvoiceTypeHeleket:
 		return s.createHeleketInvoice(ctx, amount, months, 0, customer, meta, tariffID, extras)
 	case database.InvoiceTypeTelegram:
@@ -1306,6 +1337,8 @@ func (s PaymentService) CreatePurchaseWithExtra(ctx context.Context, amount floa
 		return s.createPlategaInvoice(ctx, amount, months, extraHwid, customer, meta, tariffID, extras, invoiceType)
 	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
 		return s.createCispayInvoice(ctx, amount, months, extraHwid, customer, meta, tariffID, extras, invoiceType)
+	case database.InvoiceTypeAnore, database.InvoiceTypeAnoreSBP, database.InvoiceTypeAnoreCard, database.InvoiceTypeAnoreCrypto:
+		return s.createAnoreInvoice(ctx, amount, months, extraHwid, customer, meta, tariffID, extras, invoiceType)
 	case database.InvoiceTypeHeleket:
 		return s.createHeleketInvoice(ctx, amount, months, extraHwid, customer, meta, tariffID, extras)
 	case database.InvoiceTypeTelegram:
@@ -1337,6 +1370,8 @@ func (s PaymentService) CreateHwidPurchase(ctx context.Context, amount float64, 
 		return s.createPlategaInvoice(ctx, amount, 0, extraHwid, customer, meta, nil, nil, invoiceType)
 	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
 		return s.createCispayInvoice(ctx, amount, 0, extraHwid, customer, meta, nil, nil, invoiceType)
+	case database.InvoiceTypeAnore, database.InvoiceTypeAnoreSBP, database.InvoiceTypeAnoreCard, database.InvoiceTypeAnoreCrypto:
+		return s.createAnoreInvoice(ctx, amount, 0, extraHwid, customer, meta, nil, nil, invoiceType)
 	case database.InvoiceTypeHeleket:
 		return s.createHeleketInvoice(ctx, amount, 0, extraHwid, customer, meta, nil, nil)
 	case database.InvoiceTypeTelegram:
@@ -1632,6 +1667,80 @@ func (s PaymentService) createCispayInvoice(ctx context.Context, amount float64,
 	return redirectURL, purchaseId, nil
 }
 
+// createAnoreInvoice — счёт в Anore: общая форма, СБП, карта или крипта.
+//
+// Сумма уходит в рублях, orderId — «<ANORE_ORDER_PREFIX>-<id покупки>»: по нему
+// вебхук находит покупку обратно.
+func (s PaymentService) createAnoreInvoice(ctx context.Context, amount float64, months int, extraHwid int, customer *database.Customer, meta *PromoMeta, tariffID *int64, extras *TariffPurchaseExtras, invoiceType database.InvoiceType) (url string, purchaseId int64, err error) {
+	if !s.anoreClient.IsConfigured() {
+		return "", 0, fmt.Errorf("anore client not configured")
+	}
+	// Тестовый ключ денег не списывает: без явного разрешения подписку по нему
+	// получил бы любой покупатель.
+	if s.anoreClient.IsTestKey() && !config.AnoreAcceptTest() {
+		slog.Error("anore: test API key without ANORE_ACCEPT_TEST=true, invoice is not created")
+		return "", 0, fmt.Errorf("anore test key is not accepted")
+	}
+	provider, err := anore.ProviderFor(s.anoreClient, invoiceType, config.AnoreOrderPrefix(), config.AnoreAcceptTest())
+	if err != nil {
+		return "", 0, err
+	}
+	pur := &database.Purchase{
+		InvoiceType: invoiceType,
+		Status:      database.PurchaseStatusNew,
+		Amount:      amount,
+		Currency:    "RUB",
+		CustomerID:  customer.ID,
+		Month:       months,
+		ExtraHwid:   extraHwid,
+		TariffID:    tariffID,
+	}
+	applyTariffPurchaseExtras(pur, extras)
+	ensurePurchaseKindExtraHwidOnly(pur)
+	applyTrafficPackFromCtx(ctx, pur)
+	if meta != nil {
+		pur.PromoCodeID = meta.PromoCodeID
+		pur.DiscountPercentApplied = meta.DiscountPercentApplied
+	}
+	purchaseId, err = s.purchaseRepository.Create(ctx, pur)
+	if err != nil {
+		slog.Error("Error creating purchase", "error", err)
+		return "", 0, err
+	}
+
+	ret := anore.ReturnURLFromCtx(ctx)
+	if ret == "" {
+		ret = config.BotURL()
+	}
+	desc := receiptDescriptionCtx(ctx, months, extraHwid, extras, invoiceType)
+	redirectURL, paymentID, err := provider.CreateInvoice(ctx, purchaseId, customer.ID, amount, desc, ret)
+	if err != nil {
+		slog.Error("Error creating anore invoice", "error", err, "invoice_type", invoiceType)
+		if errors.Is(err, anore.ErrNoPaymentURL) {
+			// Счёт заведён, но ссылки нет: сохраняем id, чтобы поллер довёл его до
+			// оплаты или отмены, как советует документация Anore.
+			if uerr := s.purchaseRepository.UpdateFields(ctx, purchaseId, map[string]interface{}{
+				"anore_id": paymentID,
+				"status":   database.PurchaseStatusPending,
+			}); uerr != nil {
+				slog.Error("Error updating purchase", "error", uerr)
+			}
+		}
+		return "", 0, mapAnoreCreateError(err)
+	}
+
+	updates := map[string]interface{}{
+		"anore_id":  paymentID,
+		"anore_url": redirectURL,
+		"status":    database.PurchaseStatusPending,
+	}
+	if err := s.purchaseRepository.UpdateFields(ctx, purchaseId, updates); err != nil {
+		slog.Error("Error updating purchase", "error", err)
+		return "", 0, err
+	}
+	return redirectURL, purchaseId, nil
+}
+
 // createHeleketInvoice — счёт в Heleket («Другая крипта»).
 //
 // Конкретную монету и сеть выбирает плательщик на странице Heleket; мы задаём
@@ -1855,6 +1964,11 @@ func (s PaymentService) CancelPlategaPayment(purchaseId int64) error {
 
 // CancelCispayPayment закрывает счёт cisPay (платёж не оплачен или истёк).
 func (s PaymentService) CancelCispayPayment(purchaseId int64) error {
+	return s.cancelPurchaseAndNotify(purchaseId)
+}
+
+// CancelAnorePayment закрывает счёт Anore (не оплачен, истёк или возвращён).
+func (s PaymentService) CancelAnorePayment(purchaseId int64) error {
 	return s.cancelPurchaseAndNotify(purchaseId)
 }
 

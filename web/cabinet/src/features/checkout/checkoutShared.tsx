@@ -24,6 +24,10 @@ export type Provider =
   | 'cispay_sbp'
   | 'cispay_card'
   | 'cispay_crypto'
+  | 'anore'
+  | 'anore_sbp'
+  | 'anore_card'
+  | 'anore_crypto'
   | 'heleket'
 
 export const PROVIDER_ORDER: Provider[] = [
@@ -37,6 +41,10 @@ export const PROVIDER_ORDER: Provider[] = [
   'cispay_sbp',
   'cispay_card',
   'cispay_crypto',
+  'anore',
+  'anore_sbp',
+  'anore_card',
+  'anore_crypto',
   'cryptopay',
   'telegram',
   'heleket',
@@ -57,6 +65,10 @@ export function useProviderEnabled(): Record<Provider, boolean> {
     cispay_sbp: bootstrap?.payment_providers?.cispay_sbp ?? false,
     cispay_card: bootstrap?.payment_providers?.cispay_card ?? false,
     cispay_crypto: bootstrap?.payment_providers?.cispay_crypto ?? false,
+    anore: bootstrap?.payment_providers?.anore ?? false,
+    anore_sbp: bootstrap?.payment_providers?.anore_sbp ?? false,
+    anore_card: bootstrap?.payment_providers?.anore_card ?? false,
+    anore_crypto: bootstrap?.payment_providers?.anore_crypto ?? false,
     heleket: bootstrap?.payment_providers?.heleket ?? false,
   }
 }

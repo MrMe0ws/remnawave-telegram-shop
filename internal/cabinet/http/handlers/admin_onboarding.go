@@ -249,7 +249,7 @@ SELECT
 	resp.Tariff = tariff
 
 	resp.Payment = config.IsYookasaEnabled() || config.IsCryptoPayEnabled() || config.IsTelegramStarsEnabled() ||
-		config.IsPlategaEnabled() || config.IsCispayEnabled() || config.IsHeleketEnabled()
+		config.IsPlategaEnabled() || config.IsCispayEnabled() || config.IsAnoreEnabled() || config.IsHeleketEnabled()
 
 	// Решение по триалу: кнопка «Оставить так» или любая сохранённая настройка
 	// триала (в том числе сохранённая до появления «Первых шагов»).

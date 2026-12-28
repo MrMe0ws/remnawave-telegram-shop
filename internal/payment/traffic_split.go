@@ -313,6 +313,8 @@ func (s PaymentService) CreateTrafficPackPurchase(ctx context.Context, packID in
 		return s.createPlategaInvoice(ctx, amount, 0, 0, customer, pm, nil, nil, invoiceType)
 	case database.InvoiceTypeCispay, database.InvoiceTypeCispaySBP, database.InvoiceTypeCispayCard, database.InvoiceTypeCispayCrypto:
 		return s.createCispayInvoice(ctx, amount, 0, 0, customer, pm, nil, nil, invoiceType)
+	case database.InvoiceTypeAnore, database.InvoiceTypeAnoreSBP, database.InvoiceTypeAnoreCard, database.InvoiceTypeAnoreCrypto:
+		return s.createAnoreInvoice(ctx, amount, 0, 0, customer, pm, nil, nil, invoiceType)
 	case database.InvoiceTypeHeleket:
 		return s.createHeleketInvoice(ctx, amount, 0, 0, customer, pm, nil, nil)
 	case database.InvoiceTypeTelegram:

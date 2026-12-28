@@ -14,6 +14,10 @@ const INVOICE_TYPE_KEYS: Record<string, string> = {
   csp_sbp: 'admin.users.invoiceTypes.cspSbp',
   csp_card: 'admin.users.invoiceTypes.cspCard',
   csp_crypto: 'admin.users.invoiceTypes.cspCrypto',
+  anore: 'admin.users.invoiceTypes.anore',
+  anr_sbp: 'admin.users.invoiceTypes.anrSbp',
+  anr_card: 'admin.users.invoiceTypes.anrCard',
+  anr_crypto: 'admin.users.invoiceTypes.anrCrypto',
   heleket: 'admin.users.invoiceTypes.heleket',
 }
 

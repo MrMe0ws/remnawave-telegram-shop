@@ -28,6 +28,10 @@ const (
 	CheckoutProviderCispaySBP        = "cispay_sbp"
 	CheckoutProviderCispayCard       = "cispay_card"
 	CheckoutProviderCispayCrypto     = "cispay_crypto"
+	CheckoutProviderAnore            = "anore"
+	CheckoutProviderAnoreSBP         = "anore_sbp"
+	CheckoutProviderAnoreCard        = "anore_card"
+	CheckoutProviderAnoreCrypto      = "anore_crypto"
 )
 
 // CheckoutStatus — enum cabinet_checkout.status.

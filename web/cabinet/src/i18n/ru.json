@@ -517,6 +517,10 @@
       "cispaySbp": "СБП",
       "cispayCard": "Карта",
       "cispayCrypto": "Крипта",
+      "providerHintAnore": "Anore",
+      "anoreSbp": "СБП",
+      "anoreCard": "Карта",
+      "anoreCrypto": "Крипта",
       "methodNotAvailableForAmount": "Этим способом нельзя оплатить такую сумму. Выберите другой способ оплаты",
       "plategaSbp": "СБП",
       "plategaAcquiring": "Карта МИР",
@@ -556,6 +560,7 @@
       "previewError": "Не удалось пересчитать сумму. Показана цена из каталога — при оплате спишется фактическая сумма.",
       "plategaAll": "Карты, СБП и крипта",
       "cispayAll": "Карты, СБП и крипта",
+      "anoreAll": "Карты, СБП и крипта",
       "devicesTitle_one": "{{count}} устройство",
       "devicesTitle_few": "{{count}} устройства",
       "devicesTitle_many": "{{count}} устройств",
@@ -838,6 +843,7 @@
       "kindSubscriptionWithHwid": "Подписка + доп. устройства ({{months}} мес., +{{n}})",
       "methodPlatega": "Platega",
       "methodCispay": "cisPay",
+      "methodAnore": "Anore",
       "kindExtraTraffic": "Докупка трафика"
     },
     "support": {
@@ -2429,6 +2435,10 @@
           "cspSbp": "cisPay СБП",
           "cspCard": "cisPay карта",
           "cspCrypto": "cisPay crypto",
+          "anore": "Anore",
+          "anrSbp": "Anore СБП",
+          "anrCard": "Anore карта",
+          "anrCrypto": "Anore crypto",
           "heleket": "Heleket"
         },
         "monthsShort": "{{count}} мес.",
@@ -4332,6 +4342,7 @@
             "providers": "Способы оплаты",
             "platega": "Platega: кнопки",
             "cispay": "cisPay: кнопки",
+            "anore": "Anore: кнопки",
             "yookassa": "ЮKassa: кнопки",
             "checkout": "Выбор заранее в кабинете"
           },
@@ -4776,7 +4787,7 @@
           },
           "MOYNALOG_RECEIPT_FOR": {
             "label": "Способы оплаты для чека",
-            "hint": "yookassa, platega, cispay, crypto через запятую. Пусто — чеки не отправляются"
+            "hint": "yookassa, platega, cispay, anore, crypto через запятую. Пусто — чеки не отправляются"
           },
           "MOYNALOG_RETRY_MAX_AGE_HOURS": {
             "label": "Повторять чек, часов",
@@ -5290,6 +5301,14 @@
             "label": "Кнопки cisPay",
             "hint": ""
           },
+          "ANORE_ENABLED": {
+            "label": "Anore",
+            "hint": "Реквизиты — в .env"
+          },
+          "ANORE_PAYMENT_METHODS": {
+            "label": "Кнопки Anore",
+            "hint": ""
+          },
           "TRAFFIC_SPLIT_ENABLED": {
             "label": "Раздельный трафик (обход) и докупка",
             "hint": "Выключено — воркер не работает, лимит обхода не применяется. Включайте, когда у тарифа заданы ноды обхода."
@@ -5347,6 +5366,14 @@
           "card": "Карта (от 50 ₽)",
           "crypto": "Крипта",
           "connectWarning": "Каждый способ, кроме общей формы, должен быть подключён в личном кабинете cisPay, иначе платёж не создастся."
+        },
+        "anoreMethods": {
+          "all": "Общая форма Anore",
+          "allHint": "Способ выбирает плательщик на странице Anore",
+          "sbp": "СБП",
+          "card": "Карта",
+          "crypto": "Крипта",
+          "connectWarning": "Каждый способ, кроме общей формы, должен быть подключён в личном кабинете Anore, иначе платёж не создастся."
         }
       },
       "guide": {
