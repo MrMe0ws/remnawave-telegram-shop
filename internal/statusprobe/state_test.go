@@ -23,7 +23,7 @@ func TestEffectiveState(t *testing.T) {
 		{"unknown entry, exit down", "", nil, StateDown, StateDown},
 		{"unknown entry, exit up", "", nil, StateUp, StateUnknown},
 		{"no panel node, probes alive", "", alive, "", StateUp},
-		{"one failed measurement is only partial", StateUp, dead(1), "", StatePartial},
+		{"russia silent is down at once", StateUp, dead(1), "", StateDown},
 		{"two failed measurements are down", StateUp, dead(2), "", StateDown},
 		{"one partial russia failure keeps up", StateUp, alive, "", StateUp},
 		{"panel down softened by live probes", StateDown, alive, "", StatePartial},
@@ -40,8 +40,13 @@ func TestEffectiveState(t *testing.T) {
 }
 
 func TestProbeState(t *testing.T) {
+	t.Setenv("STATUS_RU_FAIL_THRESHOLD", "")
 	ru := func(ok, low int) Sample {
 		return Sample{WorldTotal: 1, WorldOK: 1, RussiaTotal: 10, RussiaOK: ok, RussiaLowStreak: low}
+	}
+	fails := func(s Sample, streak int) Sample {
+		s.RussiaFailStreak = streak
+		return s
 	}
 	ops := func(ok, total, low int) Sample {
 		s := Sample{WorldTotal: 1, RussiaTotal: 10, RussiaOK: 10, WhitelistTotal: total, WhitelistOK: ok, WhitelistLowStreak: low}
@@ -55,28 +60,66 @@ func TestProbeState(t *testing.T) {
 	}{
 		{"all answered", ru(10, 0), false, StateUp},
 		{"one russian probe is noise", ru(9, 0), false, StateUp},
-		{"two russian probes failed", ru(8, 0), false, StatePartial},
-		{"half of russia once", ru(5, 1), false, StatePartial},
+		{"two russian probes failed once", fails(ru(8, 0), 1), false, StatePartial},
+		{"two russian probes failed twice", fails(ru(8, 0), 2), false, StatePartial},
+		{"below the limit an old streak means nothing", fails(ru(9, 0), 2), false, StateUp},
+		{"half of russia once is down", ru(5, 1), false, StateDown},
 		{"half of russia twice is down", ru(5, 2), false, StateDown},
 		{"russia dead, world alive, twice", ru(0, 2), false, StateDown},
 		{"world silent", Sample{WorldTotal: 1, RussiaTotal: 10, RussiaOK: 10}, false, StatePartial},
-		{"nobody once", Sample{WorldTotal: 1, RussiaTotal: 10, FailStreak: 1, RussiaLowStreak: 1}, false, StatePartial},
+		{"nobody once", Sample{WorldTotal: 1, RussiaTotal: 10, FailStreak: 1, RussiaLowStreak: 1}, false, StateDown},
+		{"a lone spare probe needs a repeat", Sample{WorldTotal: 1, WorldOK: 1, RussiaTotal: 1, RussiaLowStreak: 1}, false, StateUp},
+		{"a lone spare probe failed twice", Sample{WorldTotal: 1, WorldOK: 1, RussiaTotal: 1, RussiaLowStreak: 2}, false, StateDown},
 		{"nobody twice", Sample{WorldTotal: 1, RussiaTotal: 10, FailStreak: 2, RussiaLowStreak: 2}, false, StateDown},
 		{"bypass: all operators", ops(4, 4, 0), true, StateUp},
 		{"bypass: one operator silent", ops(3, 4, 0), true, StatePartial},
 		{"bypass: operators silent once", ops(0, 4, 1), true, StatePartial},
 		{"bypass: operators silent twice", ops(0, 4, 2), true, StateDown},
 		{"bypass ignores world", Sample{WorldTotal: 1, RussiaTotal: 10, RussiaOK: 10, WhitelistTotal: 4, WhitelistOK: 4}, true, StateUp},
-		{"bypass without operators falls back to russia", ru(7, 0), true, StatePartial},
+		{"bypass without operators falls back to russia", fails(ru(7, 0), 2), true, StatePartial},
 		{"bypass without operators ignores world", Sample{WorldTotal: 1, RussiaTotal: 10, RussiaOK: 10}, true, StateUp},
 	}
 	for _, tc := range cases {
-		if got := ProbeState(tc.sample, tc.bypass, 2); got != tc.want {
+		if got := ProbeState(tc.sample, tc.bypass); got != tc.want {
 			t.Errorf("%s: got %q want %q", tc.name, got, tc.want)
 		}
 	}
-	if got := ProbeState(ru(8, 0), false, 3); got != StateUp {
+	t.Setenv("STATUS_RU_FAIL_THRESHOLD", "3")
+	if got := ProbeState(fails(ru(8, 0), 2), false); got != StateUp {
 		t.Errorf("threshold 3 keeps two failures green, got %q", got)
+	}
+}
+
+// Значок «РФ» и статус страницы красятся по одному правилу.
+func TestRussiaBadgeFollowsTheSameRule(t *testing.T) {
+	t.Setenv("STATUS_RU_FAIL_THRESHOLD", "")
+	cases := []struct {
+		name            string
+		ok, fail, low   int
+		badge, wantPage string
+	}{
+		{"all opened", 29, 0, 0, CheckOK, StateUp},
+		{"one scanner is noise", 28, 0, 0, CheckOK, StateUp},
+		{"two scanners once", 27, 1, 0, CheckPartial, StatePartial},
+		{"two scanners twice", 27, 2, 0, CheckPartial, StatePartial},
+		{"half or less once", 14, 1, 1, CheckBad, StateDown},
+		{"half or less twice", 14, 2, 2, CheckBad, StateDown},
+	}
+	for _, tc := range cases {
+		s := Sample{WorldTotal: 1, WorldOK: 1, RussiaTotal: 29, RussiaOK: tc.ok, RussiaFailStreak: tc.fail, RussiaLowStreak: tc.low}
+		if got := ChecksOf(&s, false).Russia; got.State != tc.badge || got.OK != tc.ok || got.Total != 29 {
+			t.Errorf("%s: badge %+v want %q", tc.name, got, tc.badge)
+		}
+		if got := ProbeState(s, false); got != tc.wantPage {
+			t.Errorf("%s: page %q want %q", tc.name, got, tc.wantPage)
+		}
+	}
+	silent := Sample{WorldTotal: 1, WorldOK: 1, RussiaTotal: 29, RussiaFailStreak: 1, RussiaLowStreak: 1}
+	if got := ChecksOf(&silent, false).Russia.State; got != CheckBad {
+		t.Errorf("nobody opened it: badge must not wait, got %q", got)
+	}
+	if got := ChecksOf(&Sample{WorldTotal: 1, WorldOK: 1}, false).Russia.State; got != CheckNone {
+		t.Errorf("no Russian data: %q", got)
 	}
 }
 
@@ -85,7 +128,7 @@ func TestEffectiveStateRussiaMatters(t *testing.T) {
 	if got := EffectiveState(StateUp, dead, false, ""); got != StateDown {
 		t.Fatalf("russia dead twice with live world must be down, got %q", got)
 	}
-	shaky := &Sample{WorldTotal: 1, WorldOK: 1, RussiaTotal: 10, RussiaOK: 7}
+	shaky := &Sample{WorldTotal: 1, WorldOK: 1, RussiaTotal: 10, RussiaOK: 7, RussiaFailStreak: 2}
 	if got := EffectiveState(StateUp, shaky, false, ""); got != StatePartial {
 		t.Fatalf("three russian failures must be partial, got %q", got)
 	}

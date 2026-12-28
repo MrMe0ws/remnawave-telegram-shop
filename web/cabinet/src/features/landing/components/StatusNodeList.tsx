@@ -41,11 +41,9 @@ function protocolText(ok: boolean | undefined, ms: number | undefined, up: strin
 export function StatusNodeList({
   nodes,
   bypassProbes = true,
-  ruFailThreshold,
 }: {
   nodes: StatusMapNode[]
   bypassProbes?: boolean
-  ruFailThreshold?: number
 }) {
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState<string | null>(null)
@@ -103,7 +101,6 @@ export function StatusNodeList({
                   <ProbeRussia
                     probe={probe}
                     whitelist={isWhitelist}
-                    threshold={ruFailThreshold}
                     skipped={Boolean(node.no_probe) || (isWhitelist && !bypassProbes)}
                   />
                   <History history={history} measured={measured} pct={pct} />
@@ -237,12 +234,10 @@ function ProbeRussia({
   probe,
   whitelist,
   skipped,
-  threshold,
 }: {
   probe?: StatusProbe
   whitelist?: boolean
   skipped?: boolean
-  threshold?: number
 }) {
   const { t } = useTranslation()
   const operators = whitelistHits(probe)
@@ -262,8 +257,8 @@ function ProbeRussia({
       ) : (
         <span className="block">
           <span className="inline-flex items-center gap-2 text-sm font-medium">
-            <span className={cn('landing-status-dot', RUSSIA_DOT[russiaTone(ok, total, Boolean(whitelist), threshold)])} />
-            {russiaLabel(t, russiaTone(ok, total, Boolean(whitelist), threshold), Boolean(whitelist))}
+            <span className={cn('landing-status-dot', RUSSIA_DOT[russiaTone(ok, total, Boolean(whitelist), probe.russia_state)])} />
+            {russiaLabel(t, russiaTone(ok, total, Boolean(whitelist), probe.russia_state), Boolean(whitelist))}
           </span>
           <span className="mt-0.5 block text-sm text-muted-foreground">
             {whitelist ? t('landing.status.whitelistRatio', { ok, total }) : t('landing.status.russiaRatio', { ok, total })}

@@ -215,6 +215,21 @@ func checkOf(ok, total int) CheckResult {
 	return CheckResult{State: CheckPartial, OK: ok, Total: total}
 }
 
+// russiaCheck — значок «РФ» по общему правилу RussiaState: единичные сбои его не красят,
+// сколько ответило и кто не открыл, остаётся в подсказке.
+func russiaCheck(sample *Sample) CheckResult {
+	out := CheckResult{State: CheckNone, OK: sample.RussiaOK, Total: sample.RussiaTotal}
+	switch sample.RussiaState() {
+	case StateUp:
+		out.State = CheckOK
+	case StatePartial:
+		out.State = CheckPartial
+	case StateDown:
+		out.State = CheckBad
+	}
+	return out
+}
+
 // ChecksOf превращает последний замер в значки. sample nil — замера ещё нет.
 func ChecksOf(sample *Sample, bypass bool) RowChecks {
 	if sample == nil {
@@ -225,7 +240,7 @@ func ChecksOf(sample *Sample, bypass bool) RowChecks {
 		out.Russia = checkOf(sample.WhitelistOK, sample.WhitelistTotal)
 		out.Operators = true
 	} else {
-		out.Russia = checkOf(sample.RussiaOK, sample.RussiaTotal)
+		out.Russia = russiaCheck(sample)
 		if sample.RussiaTotal > 0 {
 			out.RussiaSource = SourceGlobalping
 			if sample.RuSource == SourceCheburcheck {

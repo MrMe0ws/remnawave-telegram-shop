@@ -28,7 +28,6 @@ interface StatusResponse {
   probe_world?: number
   probe_russia?: number
   probe_interval_min?: number
-  ru_fail_threshold?: number
   title?: string
   lead?: string
   nodes?: StatusNode[]
@@ -138,7 +137,6 @@ export default function StatusPage() {
           <StatusNodeList
             nodes={nodes}
             bypassProbes={data?.bypass_probes !== false}
-            ruFailThreshold={data?.ru_fail_threshold}
           />
 
           <div className="mt-8 grid gap-4 lg:grid-cols-3">

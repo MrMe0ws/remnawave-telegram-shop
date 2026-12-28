@@ -45,25 +45,52 @@ func (s Sample) RussiaLow() bool {
 	return s.RussiaTotal > 0 && s.RussiaOK*2 <= s.RussiaTotal
 }
 
+// russiaFailing — сбоев из России в одном замере набралось на порог RussiaFailThreshold.
+func russiaFailing(ok, total int) bool {
+	return total > 0 && total-ok >= RussiaFailThreshold()
+}
+
+// RussiaFailing — то же для «России» этого замера.
+func (s Sample) RussiaFailing() bool {
+	return russiaFailing(s.RussiaOK, s.RussiaTotal)
+}
+
+// russiaDown — из России ответила половина или меньше. Видно с первого замера: проверки идут
+// раз в час, ждать повтора незачем. Исключение — сбоев меньше порога (запасной зонд Globalping
+// всего один): тогда нужны два замера подряд.
+func (s Sample) russiaDown() bool {
+	return s.RussiaLow() && (s.RussiaFailing() || s.RussiaLowStreak >= failStreakDown)
+}
+
+// RussiaState — цвет «России» для значка в админке и колонки «Из России». Пусто — замера нет.
+// Не ответил никто — «не отвечает» сразу: зелёный или жёлтый при нуле ответов врал бы.
+func (s Sample) RussiaState() string {
+	switch {
+	case s.RussiaTotal <= 0:
+		return ""
+	case s.RussiaOK <= 0, s.russiaDown():
+		return StateDown
+	case s.RussiaFailing():
+		return StatePartial
+	}
+	return StateUp
+}
+
 // WhitelistNone — в проходе по операторам не ответил ни один.
 func (s Sample) WhitelistNone() bool {
 	return s.WhitelistTotal > 0 && s.WhitelistOK == 0
 }
 
 // ProbeState — что говорят одни зонды, без панели и выхода каскада.
-// threshold — сколько зондов из России должны не ответить, чтобы сервер стал «частично».
 //
-// Обычный сервер: «недоступен», если два замера подряд не ответил никто или из России
-// ответила половина и меньше; «частично», если из России не ответили threshold и больше,
-// не ответил мир или один замер подряд не ответил никто. Меньше threshold сбоев — шум зондов.
+// Обычный сервер: «недоступен», если из России ответила половина и меньше или два замера
+// подряд не ответил никто; «частично», если сбоев из России набралось на порог RussiaFailThreshold
+// или не ответил мир. Решает последний замер, повтора не ждём. Сбоев меньше порога — шум зондов.
 //
 // Обход с проверкой операторов: решают только операторы. Мир и датацентры России
 // клиенту на мобильном интернете с белыми списками ничего не говорят.
 // Без данных по операторам обход судится по зондам России, без мира.
-func ProbeState(s Sample, bypass bool, threshold int) string {
-	if threshold < 1 {
-		threshold = 1
-	}
+func ProbeState(s Sample, bypass bool) string {
 	if s.FailStreak >= failStreakDown {
 		return StateDown
 	}
@@ -77,11 +104,11 @@ func ProbeState(s Sample, bypass bool, threshold int) string {
 		return StateUp
 	}
 	switch {
-	case s.RussiaLowStreak >= failStreakDown:
+	case s.russiaDown():
 		return StateDown
 	case s.FailStreak == 1:
 		return StatePartial
-	case s.RussiaTotal > 0 && s.RussiaTotal-s.RussiaOK >= threshold:
+	case s.RussiaFailing():
 		return StatePartial
 	case !bypass && s.WorldTotal > 0 && s.WorldOK == 0:
 		return StatePartial
@@ -104,7 +131,7 @@ func EffectiveState(entry string, sample *Sample, bypass bool, exit string) stri
 		state = ""
 	}
 	if sample != nil {
-		probe := ProbeState(*sample, bypass, RussiaFailThreshold())
+		probe := ProbeState(*sample, bypass)
 		switch {
 		case state == "":
 			state = probe

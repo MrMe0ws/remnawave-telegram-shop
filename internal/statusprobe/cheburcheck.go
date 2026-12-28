@@ -438,7 +438,7 @@ func chebDue(target Target, s Sample, ok bool, now time.Time) bool {
 		return true
 	}
 	wait := chebInterval(target)
-	if !s.ChebOK || (s.ChebTotal-s.ChebPass >= RussiaFailThreshold() && s.RussiaFailStreak < alertStreak) {
+	if !s.ChebOK || (russiaFailing(s.ChebPass, s.ChebTotal) && s.RussiaFailStreak < alertStreak) {
 		wait = chebRecheck
 	}
 	return now.Sub(s.ChebTryAt) >= wait
@@ -600,7 +600,7 @@ func (r *Runner) storeCheburcheck(key string, res chebResult) {
 		return
 	}
 	s = applyCheburRU(s)
-	if s.RussiaTotal > 0 && s.RussiaTotal-s.RussiaOK >= RussiaFailThreshold() {
+	if s.RussiaFailing() {
 		s.RussiaFailStreak++
 	} else {
 		s.RussiaFailStreak = 0

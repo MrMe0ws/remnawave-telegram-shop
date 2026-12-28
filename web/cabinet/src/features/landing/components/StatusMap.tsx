@@ -29,6 +29,8 @@ export interface StatusProbe {
   world_total: number
   russia_ok: number
   russia_total: number
+  /** Цвет колонки «Из России»: порог учёл бэкенд. */
+  russia_state?: 'up' | 'partial' | 'down'
   history?: Array<number | null>
   measured_at?: string
   next_min?: number

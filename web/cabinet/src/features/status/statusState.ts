@@ -36,22 +36,17 @@ export function summarizeStatus(nodes: Pick<StatusMapNode, 'state' | 'probe' | '
   return { level: 'allUp', tone: 'up' }
 }
 
-/** Порог «частично» по зондам России — тот же, что у сервера (STATUS_RU_FAIL_THRESHOLD). */
-export const DEFAULT_RU_FAIL_THRESHOLD = 2
-
 /**
  * Цвет колонки «Из России» по последнему замеру.
- * Обычный сервер: не ответили меньше порога — зелёный (один сбой из десяти — шум зондов),
- * ответила половина или меньше — красный, иначе оранжевый.
+ * Обычный сервер: цвет решает бэкенд (russia_state): порог знает он.
  * Операторы белых списков: все — зелёный, никто — красный, часть — оранжевый.
  */
-export function russiaTone(ok: number, total: number, whitelist: boolean, threshold = DEFAULT_RU_FAIL_THRESHOLD): RowState {
+export function russiaTone(ok: number, total: number, whitelist: boolean, russiaState?: RowState): RowState {
   if (whitelist) {
     if (ok >= total) return 'up'
     return ok === 0 ? 'down' : 'partial'
   }
-  if (total - ok < Math.max(1, threshold)) return 'up'
-  return ok * 2 <= total ? 'down' : 'partial'
+  return russiaState ?? (ok === 0 ? 'down' : 'up')
 }
 
 /** Подпись к цвету колонки «Из России» / «Белые списки». */

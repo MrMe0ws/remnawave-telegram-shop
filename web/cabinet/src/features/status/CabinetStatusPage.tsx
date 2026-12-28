@@ -137,7 +137,6 @@ export default function CabinetStatusPage() {
                 node={node}
                 locale={i18n.language}
                 bypassProbes={data?.bypass_probes !== false}
-                ruFailThreshold={data?.ru_fail_threshold}
                 open={open === key}
                 onToggle={() => {
                   setOpen((current) => (current === key ? null : key))
@@ -156,12 +155,10 @@ function LocationCard({
   node,
   locale,
   bypassProbes,
-  ruFailThreshold,
   open,
   onToggle,
 }: {
   bypassProbes: boolean
-  ruFailThreshold?: number
   node: StatusMapNode
   locale: string
   open: boolean
@@ -203,7 +200,6 @@ function LocationCard({
               <RussiaLine
                 probe={probe}
                 whitelist={whitelist}
-                threshold={ruFailThreshold}
                 skipped={Boolean(node.no_probe) || (whitelist && !bypassProbes)}
               />
             </Metric>
@@ -300,12 +296,10 @@ const RUSSIA_DOT: Record<RowState, string> = {
 function RussiaLine({
   probe,
   whitelist,
-  threshold,
   skipped,
 }: {
   probe?: StatusProbe
   whitelist: boolean
-  threshold?: number
   skipped: boolean
 }) {
   const { t } = useTranslation()
@@ -316,7 +310,7 @@ function RussiaLine({
   const avg = pings.length ? Math.round(pings.reduce((sum, ms) => sum + ms, 0) / pings.length) : null
   if (skipped) return <span className="text-muted-foreground">—</span>
   if (!probe || total === 0) return <span className="text-muted-foreground">{t('landing.status.worldPending')}</span>
-  const tone = russiaTone(ok, total, whitelist, threshold)
+  const tone = russiaTone(ok, total, whitelist, probe.russia_state)
   return (
     <span>
       <span className="inline-flex items-center gap-1.5">

@@ -511,8 +511,6 @@ export interface PublicStatusResponse {
   probe_world?: number
   probe_russia?: number
   probe_interval_min?: number
-  /** Сколько зондов из России должны не ответить, чтобы сервер стал «частично» (STATUS_RU_FAIL_THRESHOLD). */
-  ru_fail_threshold?: number
   title?: string
   lead?: string
   nodes: {
@@ -531,6 +529,8 @@ export interface PublicStatusResponse {
       world_total: number
       russia_ok: number
       russia_total: number
+      /** Цвет колонки «Из России»: порог учёл бэкенд. */
+      russia_state?: 'up' | 'partial' | 'down'
       history?: Array<number | null>
       measured_at?: string
       next_min?: number

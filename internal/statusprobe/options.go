@@ -33,8 +33,8 @@ func ProbeLimits() (world, russia int) {
 	return clampEnvInt("STATUS_WORLD_PROBES", 1, 1, 10), clampEnvInt("STATUS_RUSSIA_PROBES", 10, 1, 30)
 }
 
-// RussiaFailThreshold — сколько зондов из России должны не ответить, чтобы сервер
-// стал «частично». Один сбой из десяти — обычный шум зондов, поэтому по умолчанию 2.
+// RussiaFailThreshold — сколько проверок из России должны не ответить, чтобы сервер стал
+// «частично». Один сбой — обычный шум, поэтому по умолчанию 2.
 func RussiaFailThreshold() int {
 	return clampEnvInt("STATUS_RU_FAIL_THRESHOLD", 2, 1, 30)
 }

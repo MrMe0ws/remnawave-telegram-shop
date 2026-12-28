@@ -241,17 +241,17 @@ func runCheb(r *Runner, target Target) []AlertEvent {
 func TestChebPassFillsRussiaAndAlertsOnSecondBadPass(t *testing.T) {
 	r := chebRunner(t, SourceAuto)
 	target := Target{Key: "de", Name: "Германия", Country: "DE", Address: "8.8.8.8"}
-	chebStub(t, chebHits(40, 5), chebHits(40, 5), chebHits(40, 0))
+	chebStub(t, chebHits(40, 6), chebHits(40, 6), chebHits(40, 0))
 
 	if ev := runCheb(r, target); len(ev) != 0 {
 		t.Fatalf("one bad pass only arms: %+v", ev)
 	}
 	s := r.samples["de"]
-	if s.RuSource != SourceCheburcheck || s.RussiaOK != 35 || s.RussiaTotal != 40 || s.RussiaFailStreak != 1 {
+	if s.RuSource != SourceCheburcheck || s.RussiaOK != 34 || s.RussiaTotal != 40 || s.RussiaFailStreak != 1 {
 		t.Fatalf("russia must come from the scanners: %+v", s)
 	}
 	ev := runCheb(r, target)
-	if len(ev) != 1 || !ev[0].Open || ev[0].Reason != AlertRussia || len(ev[0].Failed) != 5 || !strings.Contains(ev[0].Failed[0], "ISP") {
+	if len(ev) != 1 || !ev[0].Open || ev[0].Reason != AlertRussia || len(ev[0].Failed) != 5 || ev[0].FailedMore != 1 || !strings.Contains(ev[0].Failed[0], "ISP") {
 		t.Fatalf("second bad pass opens an alert naming the scanners: %+v", ev)
 	}
 	ev = runCheb(r, target)
@@ -263,7 +263,7 @@ func TestChebPassFillsRussiaAndAlertsOnSecondBadPass(t *testing.T) {
 func TestGlobalpingSampleKeepsCheburcheckRussia(t *testing.T) {
 	r := chebRunner(t, SourceAuto)
 	target := Target{Key: "de", Name: "Германия", Country: "DE", Address: "8.8.8.8"}
-	chebStub(t, chebHits(40, 5))
+	chebStub(t, chebHits(40, 6))
 	runCheb(r, target)
 
 	// Обычный пинг Globalping приходит с одним зондом из России: Cheburcheck остаётся источником.
@@ -271,7 +271,7 @@ func TestGlobalpingSampleKeepsCheburcheckRussia(t *testing.T) {
 	gp.Probes = []ProbeHit{{Country: "DE", City: "Frankfurt", OK: true, PingMs: intp(20)}, {Country: "RU", City: "Moscow", OK: true}}
 	r.storeSample("de", gp)
 	s := r.samples["de"]
-	if s.RuSource != SourceCheburcheck || s.RussiaTotal != 40 || s.RussiaOK != 35 {
+	if s.RuSource != SourceCheburcheck || s.RussiaTotal != 40 || s.RussiaOK != 34 {
 		t.Fatalf("ping must not overwrite Russia: %+v", s)
 	}
 	if s.RussiaFailStreak != 1 {

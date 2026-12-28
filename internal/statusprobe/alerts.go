@@ -12,7 +12,7 @@ import (
 
 // Причины тревоги. У строки они независимы: каждая открывается и закрывается сама.
 const (
-	// AlertRussia — из России не ответили STATUS_RU_FAIL_THRESHOLD зондов и больше.
+	// AlertRussia — сбоев из России набралось на порог RussiaFailThreshold.
 	AlertRussia = "ru"
 	// AlertWorld — не ответил ни один зонд из мира (только обычные серверы).
 	AlertWorld = "world"
@@ -94,8 +94,7 @@ func (r *Runner) pingAlertsLocked(target Target, now time.Time) []AlertEvent {
 		// Обход с операторами: Россию из датацентров не слушаем.
 		s.Alerts = forgetAlert(s.Alerts, AlertRussia)
 	} else if s.RussiaTotal > 0 {
-		fails := s.RussiaTotal - s.RussiaOK
-		events = appendAlert(events, &s, target, AlertRussia, s.RussiaFailStreak >= alertStreak, fails < RussiaFailThreshold(), now)
+		events = appendAlert(events, &s, target, AlertRussia, s.RussiaFailStreak >= alertStreak, !s.RussiaFailing(), now)
 	}
 	switch {
 	case target.Whitelist || !AlertWorldEnabled():

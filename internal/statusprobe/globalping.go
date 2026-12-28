@@ -117,7 +117,7 @@ type Sample struct {
 	RussiaLowStreak int
 	// WhitelistLowStreak — сколько полных проходов подряд не ответил ни один оператор.
 	WhitelistLowStreak int
-	// RussiaFailStreak — сколько замеров подряд из России не ответили STATUS_RU_FAIL_THRESHOLD зондов и больше.
+	// RussiaFailStreak — сколько замеров подряд сбоев из России было на порог RussiaFailThreshold или больше.
 	RussiaFailStreak int
 	// WorldFailStreak — сколько замеров подряд не ответил ни один зонд из мира.
 	WorldFailStreak int

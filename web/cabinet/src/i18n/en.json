@@ -5082,7 +5082,7 @@
           },
           "STATUS_RU_FAIL_THRESHOLD": {
             "label": "Russia failures before “Partial”",
-            "hint": "How many probes in Russia must fail before the server turns “Partial”. From 1 to 30, default 2"
+            "hint": "How many checks from Russia must fail before the server turns “Partial”. From 1 to 30, default 2"
           },
           "STATUS_PROBE_INTERVAL_MIN": {
             "label": "Check interval, min",
@@ -5497,7 +5497,7 @@
         "STATUS_RUSSIA_PROBES": "Russia checks",
         "STATUS_PROBE_INTERVAL_MIN": "Every, min",
         "STATUS_RU_FAIL_THRESHOLD": "Russia failures before “Partial”",
-        "ruFailHint": "How many probes in Russia must fail before the server turns “Partial”. One failure out of ten is ordinary probe noise, so the default is 2. Half or fewer answering two checks in a row means “Down”.",
+        "ruFailHint": "How many checks from Russia must fail before the server turns “Partial”. One failure is ordinary noise, so the default is 2: 28 of 29 is still fine, 27 is “Partial”. Half or fewer answering means “Down” at once.",
         "defaultText": "Default",
         "moreSettingsHint": "Checks: world 1–10, Russia 1–30. Every: 5 to 180 minutes. Failures before “Partial”: 1–30. Empty texts are the defaults.",
         "fNoExternalNeedsNode": "Pick the panel server above, otherwise it has no status and the page shows \"No data\".",

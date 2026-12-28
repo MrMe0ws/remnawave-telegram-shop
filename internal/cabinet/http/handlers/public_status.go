@@ -65,6 +65,7 @@ type publicProbe struct {
 	WorldTotal  int                    `json:"world_total"`
 	RussiaOK    int                    `json:"russia_ok"`
 	RussiaTotal int                    `json:"russia_total"`
+	RussiaState string                 `json:"russia_state,omitempty"` // цвет колонки «Из России» (up, partial, down); пусто — замера нет
 	History     []*float64             `json:"history,omitempty"`
 	MeasuredAt  string                 `json:"measured_at,omitempty"`
 	NextMin     int                    `json:"next_min,omitempty"`
@@ -99,7 +100,6 @@ type publicStatusBody struct {
 	ProbeWorld       int                `json:"probe_world"`
 	ProbeRussia      int                `json:"probe_russia"`
 	ProbeIntervalMin int                `json:"probe_interval_min"`
-	RuFailThreshold  int                `json:"ru_fail_threshold"` // порог «частично» по зондам России, им же красится колонка «Из РФ»
 	Title            string             `json:"title,omitempty"`
 	Lead             string             `json:"lead,omitempty"`
 	Nodes            []publicStatusNode `json:"nodes"`
@@ -155,7 +155,6 @@ func (h *PublicStatus) build(ctx context.Context) publicStatusBody {
 		ProbeWorld:       world,
 		ProbeRussia:      russia,
 		ProbeIntervalMin: intervalMinutes(configured),
-		RuFailThreshold:  statusprobe.RussiaFailThreshold(),
 		Title:            title,
 		Lead:             lead,
 	}
@@ -201,6 +200,7 @@ func (h *PublicStatus) build(ctx context.Context) publicStatusBody {
 					WorldTotal:  sample.WorldTotal,
 					RussiaOK:    sample.RussiaOK,
 					RussiaTotal: sample.RussiaTotal,
+					RussiaState: sample.RussiaState(),
 					History:     history,
 					MeasuredAt:  stamp,
 					NextMin:     statusprobe.NextPingMinutes(minutes, sample),

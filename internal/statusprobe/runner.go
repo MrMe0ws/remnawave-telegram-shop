@@ -484,8 +484,8 @@ func pingInterval(target Target, sample Sample) time.Duration {
 	return time.Duration(NextPingMinutes(minutes, sample)) * time.Minute
 }
 
-// freshFailure — в этом замере сбой впервые: из России не ответили STATUS_RU_FAIL_THRESHOLD
-// зондов и больше или из мира не ответил никто. Один молчащий город из десяти — шум, не сбой.
+// freshFailure — в этом замере сбой впервые: сбоев из России набралось на порог
+// RussiaFailThreshold или из мира не ответил никто. Один молчащий город из десяти — шум, не сбой.
 func freshFailure(sample Sample) bool {
 	return sample.RussiaFailStreak == 1 || sample.WorldFailStreak == 1
 }
@@ -706,7 +706,7 @@ func (r *Runner) storeSample(key string, sample Sample) {
 	case ruCheb:
 		// Серии сбоев из России ведёт проход Cheburcheck: здесь «Россия» не менялась.
 		sample.RussiaFailStreak = prev.RussiaFailStreak
-	case sample.RussiaTotal > 0 && sample.RussiaTotal-sample.RussiaOK >= RussiaFailThreshold():
+	case sample.RussiaFailing():
 		sample.RussiaFailStreak = prev.RussiaFailStreak + 1
 	default:
 		sample.RussiaFailStreak = 0
