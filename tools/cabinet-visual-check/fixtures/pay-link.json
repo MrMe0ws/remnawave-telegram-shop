@@ -1,0 +1,48 @@
+{
+  "/auth/bootstrap": {
+    "payment_providers": {
+      "yookassa": true,
+      "telegram": true,
+      "heleket": true,
+      "platega": true,
+      "platega_sbp": true,
+      "platega_crypto": true,
+      "platega_acquiring": true
+    },
+    "yookassa_methods": [
+      "sbp",
+      "all",
+      "bank_card",
+      "sberbank",
+      "tinkoff_bank",
+      "alfa_pay",
+      "yoo_money"
+    ],
+    "platega_methods": [
+      "all",
+      "sbp",
+      "acquiring",
+      "crypto"
+    ],
+    "checkout_default_method": "yookassa:sbp",
+    "site_links": {
+      "privacy_policy": "https://example.com/privacy",
+      "terms_of_service": "https://example.com/terms"
+    }
+  },
+  "/public/pay/demo": {
+    "state": "active",
+    "recipient": "@iv***",
+    "expires_at": "2027-01-04T10:00:00Z",
+    "quote": {
+      "tariff_name": "Базовый",
+      "months": 3,
+      "amount_rub": 540,
+      "base_amount_rub": 600,
+      "extra_hwid": 1
+    }
+  },
+  "/public/pay/demo/checkout": {
+    "payment_url": "about:blank"
+  }
+}

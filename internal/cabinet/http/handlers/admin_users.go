@@ -35,7 +35,12 @@ type AdminUsersHandler struct {
 	// traffic и quota — раздельный трафик (см. admin_users_traffic.go); nil — раздел недоступен.
 	traffic *database.TrafficSplitRepository
 	quota   *trafficquota.Service
+	// payLinks — ссылки на оплату; nil — платежей в процессе нет.
+	payLinks *PayLinkHandler
 }
+
+// SetPayLinks подключает ссылки на оплату подписки другим человеком.
+func (h *AdminUsersHandler) SetPayLinks(p *PayLinkHandler) { h.payLinks = p }
 
 // adminAvatarTTL — срок жизни ссылки на аватарку в админской карточке.
 // Сутки: карточка перезапрашивается на каждом заходе и обновляет ссылку, а
@@ -1238,6 +1243,12 @@ func (h *AdminUsersHandler) HandleByID(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 
 	switch {
+	case strings.Contains(path, "/payment-links"):
+		if h.payLinks == nil {
+			http.Error(w, "payments are not configured", http.StatusServiceUnavailable)
+			return
+		}
+		h.payLinks.Admin(w, r)
 	case strings.HasSuffix(path, "/extend"):
 		h.Extend(w, r)
 	case strings.HasSuffix(path, "/disable"):

@@ -1305,6 +1305,31 @@
         "forbidden": "You cannot leave a review right now."
       }
     },
+    "payLink": {
+      "title": "Subscription payment",
+      "subtitle": "You are paying for someone else's subscription. No sign-in needed.",
+      "recipient": "For",
+      "tariff": "Plan",
+      "period": "Period",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months",
+      "extraDevices": "Extra devices",
+      "discount": "Discount",
+      "total": "Total",
+      "waiting": "Waiting for payment confirmation. This page will update by itself.",
+      "paid": "Subscription paid",
+      "paidHint": "Nothing else to do: the recipient's subscription will be extended automatically.",
+      "paidAmount": "Paid",
+      "expired": "This link has expired",
+      "revoked": "This link was revoked",
+      "unavailable": "This plan is currently unavailable",
+      "notFound": "Link not found",
+      "askNew": "Ask the person who sent it for a new link.",
+      "loadError": "Could not load the page",
+      "loadErrorHint": "Check your connection and try again.",
+      "retry": "Retry",
+      "closed": "This link is already closed."
+    },
     "paymentStatus": {
       "title": "Payment",
       "pending": "Processing payment…",
@@ -2323,6 +2348,29 @@
           "expandList_one": "Expand list · {{count}} more",
           "expandList_other": "Expand list · {{count}} more",
           "tileTrafficUsedOnly": "{{used}} GB"
+        },
+        "payLink": {
+          "title": "Payment link",
+          "subtitle": "Someone else pays for the subscription",
+          "hint": "Send the link to the payer: they don't need to sign in, and this customer's subscription gets extended. The link works once and is valid for 7 days.",
+          "tariff": "Plan",
+          "period": "Period",
+          "amount": "Amount due",
+          "withDiscount": "With the customer's discount, {{value}} ₽ without it",
+          "withDevices": "Including extra devices: {{count}}",
+          "create": "Create link",
+          "copy": "Copy",
+          "revoke": "Revoke",
+          "recent": "Recent links",
+          "until": "Valid until {{date}}",
+          "created": "Created {{date}}",
+          "payment": "Payment #{{id}}",
+          "state": {
+            "active": "Awaiting payment",
+            "paid": "Paid",
+            "expired": "Expired",
+            "revoked": "Revoked"
+          }
         },
         "actionsModal": {
           "title": "Actions"

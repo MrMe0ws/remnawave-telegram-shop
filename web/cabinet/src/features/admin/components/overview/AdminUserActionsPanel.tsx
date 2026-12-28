@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { CalendarPlus, Check, Copy, History, Loader2, Power, PowerOff, Star, Trash2 } from 'lucide-react'
+import { CalendarPlus, Check, Copy, HandCoins, History, Loader2, Power, PowerOff, Star, Trash2 } from 'lucide-react'
 
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
@@ -17,6 +17,8 @@ interface Props {
   disablePending?: boolean
   enablePending?: boolean
   copy: { available: boolean; copied: boolean; failed: boolean; copy: () => void }
+  /** «Ссылка на оплату» — подписку клиента оплачивает другой человек. */
+  onPayLink?: () => void
   /** Кнопка «История» — шторка с событиями клиента из «Мониторинга». */
   onHistory?: () => void
   historyLabel?: string
@@ -43,6 +45,7 @@ export function AdminUserActionsPanel({
   disablePending,
   enablePending,
   copy,
+  onPayLink,
   onHistory,
   historyLabel,
   onReview,
@@ -69,6 +72,13 @@ export function AdminUserActionsPanel({
           <CalendarPlus className="size-4 shrink-0" />
           {t('admin.users.extend')}
         </button>
+
+        {onPayLink && (
+          <button type="button" onClick={onPayLink} className={actionClass}>
+            <HandCoins className="size-4 shrink-0" />
+            {t('admin.users.payLink.title')}
+          </button>
+        )}
 
         {copy.available && (
           <button type="button" onClick={copy.copy} className={actionClass}>

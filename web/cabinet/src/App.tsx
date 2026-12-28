@@ -56,6 +56,7 @@ const TariffsPage = lazy(() => import('@/features/tariffs/TariffsPage'))
 const CheckoutPage = lazy(() => import('@/features/checkout/CheckoutPage'))
 const DeviceSlotsCheckoutPage = lazy(() => import('@/features/checkout/DeviceSlotsCheckoutPage'))
 const TrafficCheckoutPage = lazy(() => import('@/features/checkout/TrafficCheckoutPage'))
+const PayLinkPage = lazy(() => import('@/features/paylink/PayLinkPage'))
 const PaymentStatusPage = lazy(() => import('@/features/checkout/PaymentStatusPage'))
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
 const LinkEmailPage = lazy(() => import('@/features/settings/LinkEmailPage'))
@@ -155,6 +156,8 @@ function isPublicShellPath(pathname: string): boolean {
   if (normalizePath(pathname) === '/status') {
     return typeof window === 'undefined' || !window.location.pathname.startsWith('/cabinet')
   }
+  // Оплата чужой подписки по ссылке: у плательщика сессии может не быть.
+  if (pathname.startsWith('/pay/')) return true
   return PUBLIC_SHELL_PATHS.has(normalizePath(pathname))
 }
 
@@ -210,6 +213,9 @@ function AppRoutes() {
         и чтобы ProtectedRoute на основном пути остался нетронутым.
       */}
       <Route path="/connect" element={<ConnectionsPage />} />
+
+      {/* Оплата чужой подписки по ссылке из админки — без входа. */}
+      <Route path="/pay/:token" element={<PayLinkPage />} />
 
       {/* Витрина проекта. Доступна и гостю, и авторизованному — редиректа нет. */}
       <Route path="/landing" element={<LandingPage />} />

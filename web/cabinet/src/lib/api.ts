@@ -898,6 +898,39 @@ export interface ConnectResolveResponse {
   encrypted?: string[]
 }
 
+/** Что и за сколько оплачивается по ссылке. */
+export interface PayLinkQuote {
+  tariff_name?: string
+  months: number
+  /** У оплаченной ссылки 0: сумма — в paid_amount. */
+  amount_rub: number
+  base_amount_rub: number
+  extra_hwid?: number
+}
+
+/** Ответ GET /public/pay/{token} — страница оплаты чужой подписки. */
+export interface PayLinkView {
+  state: 'active' | 'paid' | 'expired' | 'revoked' | 'unavailable'
+  /** Замаскированное имя владельца подписки: «@iv***». */
+  recipient?: string
+  expires_at: string
+  quote?: PayLinkQuote
+  paid_at?: string
+  paid_amount?: number
+}
+
+/** Ссылка на оплату в карточке клиента (админка). */
+export interface AdminPayLinkDTO {
+  id: number
+  url: string
+  state: 'active' | 'paid' | 'expired' | 'revoked'
+  tariff_name?: string
+  months: number
+  expires_at: string
+  created_at: string
+  payment_id?: number
+}
+
 /** Уведомление в ленте под колокольчиком. */
 export interface NotificationDTO {
   id: number
@@ -1496,6 +1529,22 @@ function pageQuery(params?: { limit?: number; offset?: number }): string {
   return q.toString() ? `?${q.toString()}` : ''
 }
 
+/**
+ * Запрос гостевой страницы: мимо request(), который на 401 обновляет сессию и
+ * разлогинивает, и без токена — ответ не зависит от того, кто открыл ссылку.
+ */
+async function publicRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(BASE + path, {
+    method,
+    cache: 'no-store',
+    credentials: 'omit',
+    headers: { Accept: 'application/json', ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+  if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''))
+  return res.json() as Promise<T>
+}
+
 // --- Методы ----------------------------------------------------------------
 
 export const api = {
@@ -1693,6 +1742,13 @@ export const api = {
     }
     return JSON.parse(raw) as ConnectResolveResponse
   },
+
+  payLink: (token: string) => publicRequest<PayLinkView>('GET', `/public/pay/${encodeURIComponent(token)}`),
+  payLinkCheckout: (token: string, provider: string, yookassaMethod?: string) =>
+    publicRequest<{ payment_url: string }>('POST', `/public/pay/${encodeURIComponent(token)}/checkout`, {
+      provider,
+      ...(yookassaMethod && { yookassa_method: yookassaMethod }),
+    }),
 
   loyalty: () => request<LoyaltyDashboardResponse>('GET', '/me/loyalty'),
 
@@ -2023,6 +2079,15 @@ export const api = {
   /** limit = null снимает закрепление и возвращает расчётный лимит. */
   adminUserSetHwidPin: (id: number, limit: number | null) =>
     request<AdminCustomerDTO>('PUT', `/admin/users/${id}/hwid-pin`, { limit }),
+
+  adminUserPayLinks: (id: number) =>
+    request<{ items: AdminPayLinkDTO[] }>('GET', `/admin/users/${id}/payment-links`),
+  adminUserPayLinkQuote: (id: number, tariffId: number, months: number) =>
+    request<PayLinkQuote>('GET', `/admin/users/${id}/payment-links/quote?tariff_id=${tariffId}&months=${months}`),
+  adminUserPayLinkCreate: (id: number, tariffId: number, months: number) =>
+    request<AdminPayLinkDTO>('POST', `/admin/users/${id}/payment-links`, { tariff_id: tariffId, months }),
+  adminUserPayLinkRevoke: (id: number, linkId: number) =>
+    request<AdminOkDTO>('DELETE', `/admin/users/${id}/payment-links/${linkId}`),
 
   adminSquads: () => request<{ items: { uuid: string; name: string }[] }>('GET', '/admin/squads'),
   /** External squads панели: для выбора внешнего сквада пробного периода. */

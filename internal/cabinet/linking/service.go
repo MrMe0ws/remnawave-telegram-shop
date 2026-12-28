@@ -1449,6 +1449,7 @@ func movePerCustomerRecords(ctx context.Context, tx pgx.Tx, fromID, toID int64) 
 		    AND NOT EXISTS (SELECT 1 FROM promo_redemption x
 		                     WHERE x.customer_id = $2 AND x.promo_code_id = r.promo_code_id)`,
 		`UPDATE fortune_spins SET customer_id = $2 WHERE customer_id = $1`,
+		`UPDATE payment_link SET customer_id = $2 WHERE customer_id = $1`,
 		`UPDATE customer_lifecycle_notify_sent n SET customer_id = $2
 		  WHERE n.customer_id = $1
 		    AND NOT EXISTS (SELECT 1 FROM customer_lifecycle_notify_sent x

@@ -15,6 +15,7 @@ import {
 import { useState, useEffect, useMemo } from 'react'
 
 import { AdminUserHistoryModal, historyButtonLabel, useAdminUserEventCount } from '../monitoring/AdminUserHistory'
+import { AdminUserPayLinkModal } from '../components/user-modals/AdminUserPayLinkModal'
 import { AdminUserReviewModal } from '../components/user-modals/AdminUserReviewModal'
 import { AdminLayout } from '../layout/AdminLayout'
 import { AdminSectionCard } from '../components/AdminSectionCard'
@@ -152,6 +153,7 @@ export default function AdminUserDetailPage() {
   const [actionsModal, setActionsModal] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
+  const [payLinkOpen, setPayLinkOpen] = useState(false)
   const [editModal, setEditModal] = useState<UserEditModalKey | null>(null)
   const [paymentsPage, setPaymentsPage] = useState(1)
   const [referralsPage, setReferralsPage] = useState(1)
@@ -312,6 +314,7 @@ export default function AdminUserDetailPage() {
               disablePending={disableMut.isPending}
               enablePending={enableMut.isPending}
               copy={copy}
+              onPayLink={salesModeTariffs ? () => setPayLinkOpen(true) : undefined}
               onHistory={() => setHistoryOpen(true)}
               historyLabel={historyLabel}
               onReview={() => setReviewOpen(true)}
@@ -567,6 +570,7 @@ export default function AdminUserDetailPage() {
         enablePending={enableMut.isPending}
         copy={copy}
         onChangeTariff={canEditTariff ? () => setEditModal('tariff') : undefined}
+        onPayLink={salesModeTariffs ? () => setPayLinkOpen(true) : undefined}
         onHistory={() => setHistoryOpen(true)}
         historyLabel={historyLabel}
         onReview={() => setReviewOpen(true)}
@@ -574,6 +578,13 @@ export default function AdminUserDetailPage() {
       />
 
       <AdminUserHistoryModal customerId={user.id} open={historyOpen} onClose={() => setHistoryOpen(false)} />
+      <AdminUserPayLinkModal
+        open={payLinkOpen}
+        onClose={() => setPayLinkOpen(false)}
+        userId={user.id}
+        currentTariffId={tariffId}
+        dateLocale={dateLocale}
+      />
       <AdminUserReviewModal customerId={user.id} open={reviewOpen} onClose={() => setReviewOpen(false)} />
 
       <AdminSetExpireModal

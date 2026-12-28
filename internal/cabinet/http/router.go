@@ -294,6 +294,7 @@ func Mount(ctx context.Context, mux *http.ServeMux, pool *pgxpool.Pool, paymentS
 
 	// Платёжный слой кабинета: собираем, только если бот прокинул PaymentService.
 	var paymentsHandler *handlers.PaymentsHandler
+	var payLinkHandler *handlers.PayLinkHandler
 	if paymentService != nil {
 		checkoutRepo := repository.NewCheckoutRepo(pool)
 		checkoutCfg := payments.DefaultConfig()
@@ -306,6 +307,7 @@ func Mount(ctx context.Context, mux *http.ServeMux, pool *pgxpool.Pool, paymentS
 			rw,
 		)
 		paymentsHandler = handlers.NewPayments(checkoutSvc)
+		payLinkHandler = handlers.NewPayLink(payments.NewPayLinkService(checkoutSvc, repository.NewPaymentLinkRepo(pool)))
 	}
 
 	// Merge/Link service — Этап 8.
@@ -433,6 +435,10 @@ func Mount(ctx context.Context, mux *http.ServeMux, pool *pgxpool.Pool, paymentS
 		loginIPLim, loginEmailLim, registerIPLim, forgotEmailLim, resendVerifyAcctLim, verifyEmailConfirmIPLim, verifyResendPublicIPLim, paymentsAcctLim, subscriptionAcctLim, connectPublicIPLim, connectTokenLim, deleteAcctLim, passwordChangeAcctLim, trialActivateAcctLim, supportAcctLim, supportWebhookIPLim,
 		oauthIPLim, telegramIPLim, linkAcctLim, channelGate)
 	registerNotificationRoutes(api, notificationsHandler, jwtIssuer)
+	if payLinkHandler != nil {
+		adminUsersHandler.SetPayLinks(payLinkHandler)
+		registerPayLinkRoutes(ctx, api, payLinkHandler)
+	}
 
 	// Страница статуса серверов: замер в фоне, список и узлы — в админке.
 	statusTargets := statusprobe.NewKVTargets(runtimeSettingsRepo)
@@ -2147,6 +2153,23 @@ func registerNotificationRoutes(api *http.ServeMux, h *handlers.NotificationsHan
 	api.Handle("/cabinet/api/me/push/key", get(h.PushKey, "push_key"))
 	api.Handle("/cabinet/api/me/push/subscribe", post(h.PushSubscribe, "push_subscribe"))
 	api.Handle("/cabinet/api/me/push/unsubscribe", post(h.PushUnsubscribe, "push_unsubscribe"))
+}
+
+// registerPayLinkRoutes — публичная страница «оплатить подписку за другого».
+// Авторизации нет: у плательщика может не быть аккаунта, доступ даёт токен.
+func registerPayLinkRoutes(ctx context.Context, api *http.ServeMux, h *handlers.PayLinkHandler) {
+	// Страница опрашивается раз в 3–5 с, пока ждёт оплату; 60/мин — запас на две вкладки.
+	viewLim := ratelimit.New(ratelimit.Rule{Count: 60, Interval: time.Minute})
+	// Каждый POST может создать счёт в кассе.
+	payLim := ratelimit.New(ratelimit.Rule{Count: 10, Interval: time.Minute})
+	viewLim.RunGC(ctx)
+	payLim.RunGC(ctx)
+	api.Handle("/cabinet/api/public/pay/{token}", methodRouter(map[string]http.Handler{
+		http.MethodGet: middleware.Chain(http.HandlerFunc(h.PublicGet), middleware.RateLimit(viewLim, ipKey("public-pay"))),
+	}))
+	api.Handle("/cabinet/api/public/pay/{token}/checkout", onlyPOST(
+		middleware.Chain(http.HandlerFunc(h.PublicCheckout), middleware.RateLimit(payLim, ipKey("public-pay-checkout"))),
+	))
 }
 
 func accountKey(route string) middleware.KeyFunc {

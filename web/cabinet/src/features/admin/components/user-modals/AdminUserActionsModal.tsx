@@ -3,6 +3,7 @@ import {
   CalendarPlus,
   Check,
   Copy,
+  HandCoins,
   History,
   Star,
   Loader2,
@@ -42,6 +43,8 @@ interface Props {
   copy: { available: boolean; copied: boolean; copy: () => void }
   /** Смена тарифа доступна только в режиме продаж «тарифы». */
   onChangeTariff?: () => void
+  /** «Ссылка на оплату» — подписку клиента оплачивает другой человек. */
+  onPayLink?: () => void
   /** «История» — шторка с событиями клиента. */
   onHistory?: () => void
   historyLabel?: string
@@ -78,6 +81,7 @@ export function AdminUserActionsModal({
   enablePending,
   copy,
   onChangeTariff,
+  onPayLink,
   onHistory,
   historyLabel,
   onReview,
@@ -99,6 +103,14 @@ export function AdminUserActionsModal({
       onClick: run(onExtend),
       variant: 'success',
     },
+    ...(onPayLink
+      ? [{
+          key: 'pay-link',
+          label: t('admin.users.payLink.title'),
+          icon: HandCoins,
+          onClick: run(onPayLink),
+        }]
+      : []),
     ...(copy.available
       ? [{
           key: 'copy',
