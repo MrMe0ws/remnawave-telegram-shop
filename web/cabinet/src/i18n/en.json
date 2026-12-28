@@ -4433,6 +4433,12 @@
             "topic_closed": "The topic is closed — reopen it or pick another"
           }
         },
+        "methodsBlock": {
+          "on": "Enabled",
+          "off": "Disabled",
+          "buttons": "Buttons: {{count}}",
+          "unsaved": "Unsaved changes"
+        },
         "yookassaMethods": {
           "all": "YooKassa form with all methods",
           "allHint": "The payer picks the method on the YooKassa page",

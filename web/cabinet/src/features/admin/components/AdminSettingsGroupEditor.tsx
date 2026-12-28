@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Info, SlidersHorizontal } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -20,6 +20,7 @@ import {
   AdminPlategaMethodsEditor,
   AdminYookassaMethodsEditor,
 } from './AdminPaymentMethodsEditors'
+import { SettingsCollapsibleBlock } from './SettingsCollapsibleBlock'
 import { SettingsSubsectionTitle } from './SettingsSubsectionTitle'
 import {
   ADMIN_SETTINGS_GROUP_ICONS,
@@ -123,6 +124,8 @@ export function AdminSettingsGroupEditor({
   const Icon = settingsGroupIcon(group.id)
   const iconStyle = adminSettingsGroupIconStyle(group.id)
   const q = searchQuery.trim().toLowerCase()
+  // Какие сворачиваемые блоки открыли или закрыли руками; остальные свёрнуты, а при поиске раскрыты.
+  const [openBlocks, setOpenBlocks] = useState<Record<string, boolean>>({})
 
   const fieldMatchesSearch = useCallback(
     (field: AdminSettingFieldDTO) => {
@@ -434,8 +437,32 @@ export function AdminSettingsGroupEditor({
         chancesValues[key] = draft[key] ?? fieldByKey.get(key)?.value ?? ''
       }
     }
+    if (block.def?.collapsible) {
+      const { id, icon, titleKey, collapsible } = block.def
+      const enabledField = fieldByKey.get(collapsible.enabledKey)
+      const open = openBlocks[id] ?? q !== ''
+      return (
+        <SettingsCollapsibleBlock
+          key={id}
+          icon={icon}
+          title={t(titleKey)}
+          enabled={enabledField ? parseBool(draft[enabledField.key] ?? enabledField.value) : undefined}
+          // Пустая настройка — одна кнопка «все способы».
+          count={(draft[block.fields[0].key] ?? block.fields[0].value).split(',').filter((s) => s.trim()).length || 1}
+          dirty={block.fields.some((f) => (draft[f.key] ?? f.value) !== f.value)}
+          open={open}
+          onToggle={() => setOpenBlocks((prev) => ({ ...prev, [id]: !open }))}
+        >
+          {renderFieldsLayout(block.fields)}
+        </SettingsCollapsibleBlock>
+      )
+    }
     return (
-      <div key={block.def?.id ?? `flat-${index}`} className="mb-4 last:mb-0">
+      <div
+        key={block.def?.id ?? `flat-${index}`}
+        // Свёрнутые блоки стоят плотно, а следующему разделу с заголовком нужен обычный отступ.
+        className={cn('mb-4 last:mb-0', subsectionBlocks[index - 1]?.def?.collapsible && 'pt-3')}
+      >
         {block.def && (
           <SettingsSubsectionTitle icon={block.def.icon}>{t(block.def.titleKey)}</SettingsSubsectionTitle>
         )}

@@ -271,6 +271,11 @@ export interface AdminSettingsSubsectionDef {
   titleKey: string
   icon: LucideIcon
   keys: string[]
+  /**
+   * Блок сворачивается и изначально свёрнут. В шапке — включена ли касса
+   * (`enabledKey`) и сколько её кнопок показано.
+   */
+  collapsible?: { enabledKey: string }
 }
 
 /** Подразделы внутри секций. */
@@ -373,24 +378,28 @@ export const ADMIN_SETTINGS_SUBSECTIONS: Partial<Record<AdminSettingsGroupId, Ad
       titleKey: 'admin.settings.subsections.payments.yookassa',
       icon: CreditCard,
       keys: ['YOOKASA_PAYMENT_METHODS'],
+      collapsible: { enabledKey: 'YOOKASA_ENABLED' },
     },
     {
       id: 'platega',
       titleKey: 'admin.settings.subsections.payments.platega',
       icon: CreditCard,
       keys: ['PLATEGA_PAYMENT_METHODS'],
+      collapsible: { enabledKey: 'PLATEGA_ENABLED' },
     },
     {
       id: 'cispay',
       titleKey: 'admin.settings.subsections.payments.cispay',
       icon: CreditCard,
       keys: ['CISPAY_PAYMENT_METHODS'],
+      collapsible: { enabledKey: 'CISPAY_ENABLED' },
     },
     {
       id: 'anore',
       titleKey: 'admin.settings.subsections.payments.anore',
       icon: CreditCard,
       keys: ['ANORE_PAYMENT_METHODS'],
+      collapsible: { enabledKey: 'ANORE_ENABLED' },
     },
     {
       id: 'checkout',
