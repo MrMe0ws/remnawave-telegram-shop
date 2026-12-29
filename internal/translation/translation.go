@@ -86,6 +86,8 @@ type langFile struct {
 // InitTranslations грузит тексты, вшитые в бинарник, а поверх них — файлы из
 // translationsDir (том на сервере). Диск перекрывает только свои ключи: всё,
 // чего на томе ещё нет (новая кнопка в свежем релизе), остаётся из образа.
+// Текст с диска, у которого подстановки (%d, %s) не совпадают с образом,
+// тоже берётся из образа: см. restoreBrokenFormats.
 func (tm *Manager) InitTranslations(translationsDir string, defaultLanguage string) error {
 	tm.mu.Lock()
 	defer tm.mu.Unlock()
@@ -107,9 +109,11 @@ func (tm *Manager) InitTranslations(translationsDir string, defaultLanguage stri
 		disk, err := readDirLangFiles(translationsDir)
 		switch {
 		case err == nil:
+			bundledTexts := tm.snapshot()
 			if err := tm.applyLangFiles(disk); err != nil {
 				return err
 			}
+			tm.restoreBrokenFormats(bundledTexts)
 		case os.IsNotExist(err):
 			// Нет папки — работаем на вшитых текстах.
 		default:
